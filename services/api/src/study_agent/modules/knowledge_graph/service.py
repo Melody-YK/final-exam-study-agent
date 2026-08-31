@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from enum import StrEnum
+from html.parser import HTMLParser
 from itertools import combinations
 
 from sqlalchemy import func, select
@@ -114,6 +116,65 @@ _STOP_WORDS = frozenset(
         "中",
     }
 )
+
+_GRAPH_MARKUP = re.compile(
+    r"</?(?:a|article|br|caption|code|div|em|h[1-6]|img|li|math|ol|p|pre|script|section|span|strong|style|svg|table|tbody|td|template|tfoot|th|thead|tr|ul)\b[^>]*>",
+    re.IGNORECASE,
+)
+_GRAPH_LINE_BREAK_TAGS = frozenset(
+    {"article", "br", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "p", "section", "tr"}
+)
+_GRAPH_CELL_TAGS = frozenset({"td", "th"})
+_GRAPH_IGNORED_TAGS = frozenset({"script", "style", "template"})
+
+
+class _GraphTextParser(HTMLParser):
+    """Keep visible source text while dropping markup attributes and tag names."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self._ignored_depth = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        del attrs
+        normalized = tag.casefold()
+        if normalized in _GRAPH_IGNORED_TAGS:
+            self._ignored_depth += 1
+            return
+        if self._ignored_depth > 0:
+            return
+        if normalized in _GRAPH_LINE_BREAK_TAGS:
+            self.parts.append("\n")
+        elif normalized in _GRAPH_CELL_TAGS:
+            self.parts.append(" ")
+
+    def handle_endtag(self, tag: str) -> None:
+        normalized = tag.casefold()
+        if normalized in _GRAPH_IGNORED_TAGS:
+            self._ignored_depth = max(0, self._ignored_depth - 1)
+            return
+        if self._ignored_depth > 0:
+            return
+        if normalized in _GRAPH_LINE_BREAK_TAGS:
+            self.parts.append("\n")
+        elif normalized in _GRAPH_CELL_TAGS:
+            self.parts.append(" ")
+
+    def handle_data(self, data: str) -> None:
+        if self._ignored_depth == 0:
+            self.parts.append(data)
+
+
+def _visible_graph_text(text: str) -> str:
+    """Normalize known HTML fragments without changing the stored evidence text."""
+
+    if not _GRAPH_MARKUP.search(text):
+        return text
+    parser = _GraphTextParser()
+    parser.feed(text)
+    parser.close()
+    return "".join(parser.parts)
 
 
 class KnowledgeGraphNodeKind(StrEnum):
@@ -384,9 +445,10 @@ class KnowledgeGraphService:
             document = document_by_revision.get(chunk.revision_id)
             if document is None:
                 continue
+            source_text = _visible_graph_text(chunk.text)
             concept_counts = Counter(
                 token
-                for token in self._tokenizer.tokenize(chunk.text)
+                for token in self._tokenizer.tokenize(source_text)
                 if _is_concept(token, self._tokenizer.course_terms)
             )
             chunk_concepts[chunk.id] = set(concept_counts)
@@ -405,7 +467,7 @@ class KnowledgeGraphService:
                         section_path=tuple(chunk.section_path),
                         chunk_ordinal=chunk.ordinal,
                         count=count,
-                        excerpt=_excerpt(chunk.text, concept),
+                        excerpt=_excerpt(source_text, concept),
                     )
                 )
 

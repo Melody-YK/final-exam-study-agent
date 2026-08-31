@@ -20,9 +20,22 @@ stage plan or a production roadmap.
 | [008](008-invitation-account-capacity.md) | Enforce an explicit invitation account capacity | P1 | M | None | DONE: landed in `dbb1af8` |
 | [009](009-learning-loop.md) | 将可信课程资料闭环为主动回忆与复习队列 | P0 | L | 004, 005, 006 | DONE: baseline verified on 2026-08-02; title cleanup, draft restore, and learning-unit regeneration verified on 2026-08-03 |
 | [010](010-conversation-core.md) | 将课程问答与单题问 AI 建成共享对话与教学内核 | P0 | XL | 009 | DONE: phases A-D and desktop/mobile acceptance verified on 2026-08-04 |
+| [011](011-engineering-guidance-and-formatting.md) | Make formatting and contributor guidance reproducible | P1 | S | None | DONE: npm ci, controlled frontend format-check, make format-check, and diff hygiene passed |
+| [012](012-auth-workspace-regression-tests.md) | Protect authentication and workspace bootstrap flows | P1 | M | 011 | DONE: focused 26/26, full Web 214/214, and typecheck passed |
+| [013](013-parser-and-note-router-coverage.md) | Cover isolated parsing and note-batch HTTP boundaries | P1 | M | 012 | BLOCKED: Docling tests 32/32 pass, but note-batch targeted suite and combined contract gate remain unverified |
+| [014](014-knowledge-graph-change-verification.md) | Validate and land current knowledge-graph changes safely | P0 | M | None | BLOCKED: JPG is unknown/private-risk and has no maintainer disposition; combined DB run also hit deadlocks |
+| [015](015-exam-aware-review-plan.md) | Design an exam-aware daily review plan | P1 | L | 012, 014 | DONE: design delivered in `docs/plan-015-exam-aware-review-design.md`; implementation deferred |
 
 Status values: TODO | IN PROGRESS | REVISE (with reason) | DONE | BLOCKED (with reason) |
 REJECTED (with rationale)
+
+## Recommended next execution order
+
+1. Plan 014 first: verify the current dirty knowledge-graph slice and decide the untracked JPG disposition.
+2. Plan 011: make formatting and contributor guidance reproducible.
+3. Plan 012: add authentication and workspace bootstrap regression coverage.
+4. Plan 013: cover Docling and note-batch boundaries.
+5. Plan 015: approve the exam-aware review-plan design before implementation.
 
 ## Dependency notes
 

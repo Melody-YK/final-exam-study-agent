@@ -239,18 +239,15 @@ export class StudyApiClient {
     })
     await responseJson(uploadResponse)
     onProgress?.(82)
-    const document = await this.request<DocumentRecord>(
-      `/documents/${created.document.id}/upload:complete`,
-      {
-        method: 'POST',
-        signal,
-        headers: { 'Idempotency-Key': idempotencyKey('upload-complete') },
-        body: jsonBody<UploadCompleteRequest>({
-          upload_session_id: created.upload.id,
-          parser_strategy: parserStrategy,
-        }),
-      },
-    )
+    const document = await this.request<DocumentRecord>(`/documents/${created.document.id}/upload:complete`, {
+      method: 'POST',
+      signal,
+      headers: { 'Idempotency-Key': idempotencyKey('upload-complete') },
+      body: jsonBody<UploadCompleteRequest>({
+        upload_session_id: created.upload.id,
+        parser_strategy: parserStrategy,
+      }),
+    })
     onProgress?.(100)
     return document
   }
@@ -348,10 +345,7 @@ export class StudyApiClient {
     return this.request(`/admin/documents${query}`)
   }
 
-  reviewAdminDocument(
-    documentId: string,
-    input: AdminDocumentReviewRequest,
-  ): Promise<AdminDocument> {
+  reviewAdminDocument(documentId: string, input: AdminDocumentReviewRequest): Promise<AdminDocument> {
     return this.request(`/admin/documents/${encodeURIComponent(documentId)}/review`, {
       method: 'POST',
       body: jsonBody(input),
@@ -371,9 +365,7 @@ export class StudyApiClient {
   }
 
   getAdminCourseKnowledgeGraph(courseId: string): Promise<KnowledgeGraphResponse> {
-    return this.request(
-      `/admin/courses/${encodeURIComponent(courseId)}/knowledge-graph?node_limit=14&edge_limit=30`,
-    )
+    return this.request(`/admin/courses/${encodeURIComponent(courseId)}/knowledge-graph?node_limit=48&edge_limit=120`)
   }
 
   createConversation(courseId: string, title?: string): Promise<ConversationRecord> {
@@ -444,16 +436,10 @@ export class StudyApiClient {
   }
 
   getNoteSourcePreview(noteId: string, sourceId: string): Promise<SourcePreview> {
-    return this.request(
-      `/notes/${encodeURIComponent(noteId)}/sources/${encodeURIComponent(sourceId)}/preview`,
-    )
+    return this.request(`/notes/${encodeURIComponent(noteId)}/sources/${encodeURIComponent(sourceId)}/preview`)
   }
 
-  getKnowledgeGraphSourcePreview(
-    courseId: string,
-    revisionId: string,
-    chunkId: string,
-  ): Promise<SourcePreview> {
+  getKnowledgeGraphSourcePreview(courseId: string, revisionId: string, chunkId: string): Promise<SourcePreview> {
     return this.request(
       `/courses/${encodeURIComponent(courseId)}/knowledge-graph/sources/${encodeURIComponent(revisionId)}/${encodeURIComponent(chunkId)}/preview`,
     )
@@ -477,11 +463,7 @@ export class StudyApiClient {
     })
   }
 
-  createNoteBatch(
-    courseId: string,
-    input: MergedNoteBatchRequest,
-    commandKey?: string,
-  ): Promise<NoteBatchSnapshot> {
+  createNoteBatch(courseId: string, input: MergedNoteBatchRequest, commandKey?: string): Promise<NoteBatchSnapshot> {
     return this.request(`/courses/${courseId}/note-batches`, {
       method: 'POST',
       headers: {
@@ -495,11 +477,7 @@ export class StudyApiClient {
     return this.request(`/note-batches/${batchId}`)
   }
 
-  createNoteRegenerationBatch(
-    noteId: string,
-    version: number,
-    commandKey?: string,
-  ): Promise<NoteBatchSnapshot> {
+  createNoteRegenerationBatch(noteId: string, version: number, commandKey?: string): Promise<NoteBatchSnapshot> {
     return this.request(`/notes/${noteId}/regeneration-batches`, {
       method: 'POST',
       headers: {
@@ -555,11 +533,7 @@ export class StudyApiClient {
     )
   }
 
-  revokeLearningUnitEvidenceSupplement(
-    courseId: string,
-    unitId: string,
-    supplementId: string,
-  ): Promise<void> {
+  revokeLearningUnitEvidenceSupplement(courseId: string, unitId: string, supplementId: string): Promise<void> {
     return this.request(
       `/courses/${encodeURIComponent(courseId)}/learning-units/${encodeURIComponent(unitId)}/evidence-supplements/${encodeURIComponent(supplementId)}`,
       { method: 'DELETE' },
@@ -606,10 +580,7 @@ export class StudyApiClient {
     return this.request(`/practice-batches/${encodeURIComponent(batchId)}`)
   }
 
-  createPracticeSession(
-    courseId: string,
-    input: PracticeSessionRequest,
-  ): Promise<PracticeSessionSnapshot> {
+  createPracticeSession(courseId: string, input: PracticeSessionRequest): Promise<PracticeSessionSnapshot> {
     return this.request(`/courses/${encodeURIComponent(courseId)}/practice-sessions`, {
       method: 'POST',
       body: jsonBody(input),
@@ -620,10 +591,7 @@ export class StudyApiClient {
     return this.request(`/practice-sessions/${encodeURIComponent(sessionId)}`)
   }
 
-  getPracticeTutorConversation(
-    sessionId: string,
-    questionId: string,
-  ): Promise<PracticeTutorConversation> {
+  getPracticeTutorConversation(sessionId: string, questionId: string): Promise<PracticeTutorConversation> {
     return this.request(
       `/practice-sessions/${encodeURIComponent(sessionId)}/questions/${encodeURIComponent(questionId)}/tutor`,
     )
@@ -643,11 +611,7 @@ export class StudyApiClient {
     })
   }
 
-  askPracticeTutor(
-    sessionId: string,
-    questionId: string,
-    input: PracticeTutorRequest,
-  ): Promise<PracticeTutorResponse> {
+  askPracticeTutor(sessionId: string, questionId: string, input: PracticeTutorRequest): Promise<PracticeTutorResponse> {
     return this.request(
       `/practice-sessions/${encodeURIComponent(sessionId)}/questions/${encodeURIComponent(questionId)}/tutor`,
       {

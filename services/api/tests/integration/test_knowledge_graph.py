@@ -208,6 +208,52 @@ async def test_knowledge_graph_is_traceable_bounded_and_deterministic(
 
 
 @pytest.mark.integration
+async def test_knowledge_graph_ignores_html_structure_noise_in_source_chunks(
+    test_database_url: str,
+) -> None:
+    await upgrade_database(test_database_url)
+    database = Database(test_database_url)
+    principal = Principal(
+        subject="knowledge-graph-markup-owner",
+        authentication_method=AuthenticationMethod.LOCAL,
+    )
+    course = await CourseRepository(database).create(principal, "网页基础")
+    markup_chunk = (
+        '<table><thead><tr><th colspan="2">CPU fork XML</th></tr></thead>'
+        "<tbody><tr><td>CPU fork XML</td></tr></tbody></table>"
+    )
+    async with database.session(principal) as session:
+        await seed_document_revision(
+            session,
+            user_id=course.user_id,
+            course_id=course.id,
+            text_chunks=(markup_chunk,),
+            active=True,
+            preview=False,
+        )
+
+    service = KnowledgeGraphService(database, ChineseTokenizer(course_terms=()))
+    try:
+        graph = await service.get_course_graph(
+            principal,
+            course.id,
+            node_limit=10,
+            edge_limit=20,
+        )
+        labels = {node.label for node in graph.nodes if node.kind is KnowledgeGraphNodeKind.CONCEPT}
+        assert {"cpu", "fork", "xml"}.issubset(labels)
+        assert not labels.intersection({"colspan", "tbody", "thead", "tr", "td", "table"})
+        assert all(
+            "colspan" not in occurrence.excerpt
+            for node in graph.nodes
+            if node.kind is KnowledgeGraphNodeKind.CONCEPT
+            for occurrence in node.occurrences
+        )
+    finally:
+        await database.dispose()
+
+
+@pytest.mark.integration
 async def test_knowledge_graph_route_hides_another_principals_course(
     test_database_url: str,
     tmp_path: Path,

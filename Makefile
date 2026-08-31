@@ -10,6 +10,7 @@ format:
 
 format-check:
 	uv run ruff format --check .
+	npm run format-check --workspace @study-agent/web
 
 generate:
 	npm run generate:api

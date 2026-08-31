@@ -1,0 +1,6 @@
+# Build output must never be formatted in place.
+dist/
+
+# Generated OpenAPI types must be regenerated via `make generate`, not
+# reformatted or hand-edited (see CONTRIBUTING.md).
+src/api/generated/

@@ -4,21 +4,21 @@ import { useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { studyApi } from '../../api/client'
+import type { LearningUnit } from '../../api/types'
 import { sourcePreview } from '../../test/fixtures'
 import { renderInWorkspace } from '../../test/render'
-import {
-  describeGraphRelationship,
-  KnowledgeGraphViewer,
-  KnowledgeGraphPage,
-} from './KnowledgeGraphPage'
-import {
-  knowledgeGraphApi,
-  type KnowledgeGraphNode,
-  type KnowledgeGraphResponse,
-} from './knowledgeGraphApi'
+import { describeGraphRelationship, KnowledgeGraphViewer, KnowledgeGraphPage } from './KnowledgeGraphPage'
+import { knowledgeGraphApi, type KnowledgeGraphNode, type KnowledgeGraphResponse } from './knowledgeGraphApi'
 
 const flowMocks = vi.hoisted(() => ({
   fitView: vi.fn(),
+  flowInteractions: {} as {
+    panOnScroll?: boolean
+    panOnScrollMode?: string
+    panOnScrollSpeed?: number
+    zoomOnPinch?: boolean
+    zoomOnScroll?: boolean
+  },
   renderedEdges: [] as Array<{
     id: string
     markerEnd?: unknown
@@ -32,12 +32,18 @@ vi.mock('@xyflow/react', async () => {
     Background: () => null,
     Controls: () => null,
     MarkerType: { ArrowClosed: 'arrow-closed' },
+    PanOnScrollMode: { Free: 'free', Vertical: 'vertical' },
     ReactFlowProvider: ({ children }: { children: ReactNode }) => children,
     ReactFlow: ({
       children,
       edges,
       nodes,
       onNodeClick,
+      panOnScroll,
+      panOnScrollMode,
+      panOnScrollSpeed,
+      zoomOnPinch,
+      zoomOnScroll,
     }: {
       children: ReactNode
       edges: typeof flowMocks.renderedEdges
@@ -47,17 +53,24 @@ vi.mock('@xyflow/react', async () => {
         id: string
       }>
       onNodeClick?: (event: unknown, node: (typeof nodes)[number]) => void
+      panOnScroll?: boolean
+      panOnScrollMode?: string
+      panOnScrollSpeed?: number
+      zoomOnPinch?: boolean
+      zoomOnScroll?: boolean
     }) => {
       flowMocks.renderedEdges = edges
+      flowMocks.flowInteractions = {
+        panOnScroll,
+        panOnScrollMode,
+        panOnScrollSpeed,
+        zoomOnPinch,
+        zoomOnScroll,
+      }
       return (
         <div aria-label="课程概念地图画布">
           {nodes.map((node) => (
-            <button
-              aria-label={node.ariaLabel}
-              key={node.id}
-              onClick={() => onNodeClick?.({}, node)}
-              type="button"
-            >
+            <button aria-label={node.ariaLabel} key={node.id} onClick={() => onNodeClick?.({}, node)} type="button">
               {node.data.label}
             </button>
           ))}
@@ -73,9 +86,7 @@ vi.mock('@xyflow/react', async () => {
   }
 })
 
-function graphFixture(
-  overrides: Partial<KnowledgeGraphResponse> = {},
-): KnowledgeGraphResponse {
+function graphFixture(overrides: Partial<KnowledgeGraphResponse> = {}): KnowledgeGraphResponse {
   return {
     course_id: 'course-1',
     tokenizer_version: 'jieba-test:abc123',
@@ -212,43 +223,61 @@ function actionableGraphFixture(): KnowledgeGraphResponse {
   }
 }
 
+function learningUnitFixture(overrides: Partial<LearningUnit> = {}): LearningUnit {
+  return {
+    id: 'unit-process',
+    course_id: 'course-1',
+    canonical_key: 'concept:进程',
+    label: '进程',
+    kind: 'concept',
+    parent_id: null,
+    status: 'available',
+    practice_mode: 'knowledge_recall',
+    practice_status: 'ready',
+    evidence_chunk_count: 1,
+    evidence_char_count: 24,
+    mastery_level: 'learning',
+    next_review_at: null,
+    sources: [
+      {
+        chunk_id: 'revision-1:chunk:1',
+        content_sha256: 'a'.repeat(64),
+        document_id: 'document-1',
+        locator: { kind: 'page', ordinal: 1 },
+        revision_id: 'revision-1',
+        status: 'valid',
+      },
+    ],
+    ...overrides,
+  }
+}
+
 function LocationProbe() {
   const location = useLocation()
   return (
-    <output data-testid="location">
-      {JSON.stringify({ pathname: location.pathname, state: location.state })}
-    </output>
+    <output data-testid="location">{JSON.stringify({ pathname: location.pathname, state: location.state })}</output>
   )
 }
 
 describe('KnowledgeGraphPage', () => {
   beforeEach(() => {
     flowMocks.fitView.mockClear()
+    flowMocks.flowInteractions = {}
     flowMocks.renderedEdges = []
+    vi.spyOn(studyApi, 'listLearningUnits').mockResolvedValue([])
   })
 
   it('describes deterministic relationship semantics and handles undirected ordering', () => {
     const graph = actionableGraphFixture()
     const nodesById = new Map(graph.nodes.map((node) => [node.id, node]))
 
-    expect(describeGraphRelationship(graph.edges[0]!, nodesById)).toBe(
-      '操作系统包含资料“01-process.pdf”。',
+    expect(describeGraphRelationship(graph.edges[0]!, nodesById)).toBe('操作系统包含资料“01-process.pdf”。')
+    expect(describeGraphRelationship(graph.edges[1]!, nodesById)).toBe('资料“01-process.pdf”包含概念“进程”4 次。')
+    expect(describeGraphRelationship(graph.edges[2]!, nodesById)).toBe('概念“进程”和“调度”共同出现在 4 个内容片段中。')
+    expect(describeGraphRelationship(graph.edges[2]!, nodesById, 'concept:scheduling')).toBe(
+      '概念“调度”和“进程”共同出现在 4 个内容片段中。',
     )
-    expect(describeGraphRelationship(graph.edges[1]!, nodesById)).toBe(
-      '资料“01-process.pdf”包含概念“进程”4 次。',
-    )
-    expect(describeGraphRelationship(graph.edges[2]!, nodesById)).toBe(
-      '概念“进程”和“调度”共同出现在 4 个内容片段中。',
-    )
-    expect(
-      describeGraphRelationship(graph.edges[2]!, nodesById, 'concept:scheduling'),
-    ).toBe('概念“调度”和“进程”共同出现在 4 个内容片段中。')
-    expect(
-      describeGraphRelationship(
-        { ...graph.edges[2]!, source: 'concept:missing' },
-        nodesById,
-      ),
-    ).toBeNull()
+    expect(describeGraphRelationship({ ...graph.edges[2]!, source: 'concept:missing' }, nodesById)).toBeNull()
   })
 
   it('renders a stable loading state while the graph request is pending', () => {
@@ -283,15 +312,26 @@ describe('KnowledgeGraphPage', () => {
     await screen.findByLabelText('课程概念地图画布')
     await user.click(screen.getByRole('button', { name: '适配概念地图视图' }))
 
-    await waitFor(() =>
-      expect(flowMocks.fitView).toHaveBeenCalledWith({ duration: 240, padding: 0.18 }),
-    )
+    await waitFor(() => expect(flowMocks.fitView).toHaveBeenCalledWith({ duration: 240, padding: 0.18 }))
+  })
+
+  it('uses free wheel panning while keeping pinch zoom available', async () => {
+    vi.spyOn(knowledgeGraphApi, 'getCourseKnowledgeGraph').mockResolvedValue(graphFixture())
+
+    renderInWorkspace(<KnowledgeGraphPage />)
+
+    await screen.findByLabelText('课程概念地图画布')
+    expect(flowMocks.flowInteractions).toEqual({
+      panOnScroll: true,
+      panOnScrollMode: 'free',
+      panOnScrollSpeed: 0.9,
+      zoomOnPinch: true,
+      zoomOnScroll: false,
+    })
   })
 
   it('focuses on direct neighbors and only the selected nodes incident edges', async () => {
-    vi.spyOn(knowledgeGraphApi, 'getCourseKnowledgeGraph').mockResolvedValue(
-      actionableGraphFixture(),
-    )
+    vi.spyOn(knowledgeGraphApi, 'getCourseKnowledgeGraph').mockResolvedValue(actionableGraphFixture())
     const { user } = renderInWorkspace(<KnowledgeGraphPage />)
 
     await screen.findByLabelText('课程概念地图画布')
@@ -300,15 +340,17 @@ describe('KnowledgeGraphPage', () => {
     expect(screen.getByRole('button', { name: '查看课程：操作系统' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '查看概念：内存' })).toBeInTheDocument()
     const relationships = screen.getByRole('list', { name: '当前节点关系' })
-    expect(
-      within(relationships).getByText('资料“01-process.pdf”包含概念“进程”4 次。'),
-    ).toBeInTheDocument()
-    expect(
-      within(relationships).getByText('概念“进程”和“调度”共同出现在 4 个内容片段中。'),
-    ).toBeInTheDocument()
-    expect(
-      within(relationships).queryByText('概念“调度”和“线程”共同出现在 2 个内容片段中。'),
-    ).not.toBeInTheDocument()
+    expect(within(relationships).getByText('资料“01-process.pdf”包含概念“进程”4 次。')).toBeInTheDocument()
+    expect(within(relationships).getByText('概念“进程”和“调度”共同出现在 4 个内容片段中。')).toBeInTheDocument()
+    expect(within(relationships).queryByText('概念“调度”和“线程”共同出现在 2 个内容片段中。')).not.toBeInTheDocument()
+
+    await user.click(
+      within(relationships).getByRole('button', {
+        name: '查看关系证据：概念“进程”和“调度”共同出现在 4 个内容片段中。',
+      }),
+    )
+    expect(screen.getByRole('heading', { name: '调度' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '查看概念：进程' }))
 
     flowMocks.fitView.mockClear()
     await user.click(screen.getByRole('button', { name: '仅看关联' }))
@@ -325,9 +367,7 @@ describe('KnowledgeGraphPage', () => {
       'edge:process-scheduling',
       'edge:process-thread',
     ])
-    await waitFor(() =>
-      expect(flowMocks.fitView).toHaveBeenCalledWith({ duration: 240, padding: 0.18 }),
-    )
+    await waitFor(() => expect(flowMocks.fitView).toHaveBeenCalledWith({ duration: 240, padding: 0.18 }))
 
     await user.click(screen.getByRole('button', { name: '全部' }))
 
@@ -336,18 +376,60 @@ describe('KnowledgeGraphPage', () => {
     expect(flowMocks.renderedEdges).toHaveLength(actionableGraphFixture().edges.length)
   })
 
-  it('renders co-occurrence as dashed and undirected', async () => {
-    vi.spyOn(knowledgeGraphApi, 'getCourseKnowledgeGraph').mockResolvedValue(
-      actionableGraphFixture(),
+  it('searches nodes with direct-neighbor context and keeps node filters in sync', async () => {
+    vi.spyOn(knowledgeGraphApi, 'getCourseKnowledgeGraph').mockResolvedValue(actionableGraphFixture())
+    const { user } = renderInWorkspace(<KnowledgeGraphPage />)
+
+    await screen.findByLabelText('课程概念地图画布')
+    await user.click(screen.getByRole('button', { name: '资料' }))
+    expect(screen.getByRole('button', { name: '查看资料：01-process.pdf' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '查看概念：进程' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '查看课程：操作系统' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '全部节点' }))
+    const search = screen.getByRole('searchbox', { name: '搜索概念或资料' })
+    await user.type(search, '调度')
+
+    expect(screen.getByRole('button', { name: '定位概念：调度' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '查看概念：进程' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '查看概念：线程' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '查看课程：操作系统' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '资料' }))
+
+    expect(screen.getByText('没有匹配的节点')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '定位概念：调度' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '查看概念：调度' })).not.toBeInTheDocument()
+  })
+
+  it('matches a concept to learning status and launches its practice scope', async () => {
+    vi.spyOn(knowledgeGraphApi, 'getCourseKnowledgeGraph').mockResolvedValue(graphFixture())
+    vi.mocked(studyApi.listLearningUnits).mockResolvedValue([learningUnitFixture()])
+    const { user } = renderInWorkspace(
+      <>
+        <KnowledgeGraphPage />
+        <LocationProbe />
+      </>,
     )
+
+    await user.click(await screen.findByRole('button', { name: '查看概念：进程' }))
+
+    expect(await screen.findByText('学习中 · 可练习')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '开始练习：进程' }))
+
+    expect(screen.getByTestId('location')).toHaveTextContent('"pathname":"/learning"')
+    expect(screen.getByTestId('location')).toHaveTextContent('"knowledgePointTexts":["进程"]')
+    expect(screen.getByTestId('location')).toHaveTextContent('"noteTitle":"概念：进程"')
+  })
+
+  it('renders co-occurrence as dashed and undirected', async () => {
+    vi.spyOn(knowledgeGraphApi, 'getCourseKnowledgeGraph').mockResolvedValue(actionableGraphFixture())
 
     renderInWorkspace(<KnowledgeGraphPage />)
 
     await screen.findByLabelText('课程概念地图画布')
     const contains = flowMocks.renderedEdges.find((edge) => edge.id === 'edge:course-document')
-    const coOccurrence = flowMocks.renderedEdges.find(
-      (edge) => edge.id === 'edge:process-scheduling',
-    )
+    const coOccurrence = flowMocks.renderedEdges.find((edge) => edge.id === 'edge:process-scheduling')
     expect(contains).toHaveProperty('markerEnd')
     expect(coOccurrence).not.toHaveProperty('markerEnd')
     expect(coOccurrence?.style?.strokeDasharray).toBe('5 4')
@@ -418,8 +500,7 @@ describe('KnowledgeGraphPage', () => {
       JSON.stringify({
         pathname: '/qa',
         state: {
-          suggestedQuestion:
-            '根据当前课程资料，概括“进程”在课程内容中的含义，并说明它与直接关联概念的联系。',
+          suggestedQuestion: '根据当前课程资料，概括“进程”在课程内容中的含义，并说明它与直接关联概念的联系。',
           startNewConversation: true,
           conceptContext: {
             label: '进程',
@@ -509,9 +590,7 @@ describe('KnowledgeGraphPage', () => {
 
   it('shows a preview failure beside the graph occurrence that was opened', async () => {
     vi.spyOn(knowledgeGraphApi, 'getCourseKnowledgeGraph').mockResolvedValue(graphFixture())
-    vi.spyOn(studyApi, 'getKnowledgeGraphSourcePreview').mockRejectedValue(
-      new Error('请先转换为 PDF 后重新上传。'),
-    )
+    vi.spyOn(studyApi, 'getKnowledgeGraphSourcePreview').mockRejectedValue(new Error('请先转换为 PDF 后重新上传。'))
     const { user } = renderInWorkspace(<KnowledgeGraphPage />)
 
     await user.click(await screen.findByRole('button', { name: '查看概念：进程' }))

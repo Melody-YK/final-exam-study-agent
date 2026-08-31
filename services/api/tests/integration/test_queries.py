@@ -215,9 +215,26 @@ class RecordingChatProvider:
         self.requests: list[EvidencePrompt] = []
         self.general_requests: list[JsonCompletionPrompt] = []
         self.fallback_requests: list[JsonCompletionPrompt] = []
+        self.abstain_evidence = False
 
     async def answer(self, request: EvidencePrompt) -> StructuredAnswerDraft:
         self.requests.append(request)
+        if self.abstain_evidence:
+            return StructuredAnswerDraft(
+                model="test-chat",
+                provider_response_id="response-abstained",
+                usage={"input_tokens": 20, "output_tokens": 10, "total_tokens": 30},
+                payload={
+                    "status": "abstained",
+                    "answer_markdown": "",
+                    "claims": [],
+                    "citations": [],
+                    "refusal": {
+                        "code": "INSUFFICIENT_EVIDENCE",
+                        "message": "当前课程资料没有足够依据回答该问题。",
+                    },
+                },
+            )
         passage = request.passages[0]
         metadata = passage.metadata
         return StructuredAnswerDraft(
@@ -625,6 +642,102 @@ async def test_query_persists_answer_snapshot_and_aggregated_sse(
     assert duplicate_context.status_code == 422
     assert len(provider.requests) == 2
     assert evidence.calls == 2
+    await database.dispose()
+
+
+@pytest.mark.integration
+async def test_concept_query_uses_general_fallback_after_evidence_bound_refusal(
+    test_database_url: str,
+    tmp_path: Path,
+) -> None:
+    await upgrade_database(test_database_url)
+    database = Database(test_database_url)
+    provider = RecordingChatProvider()
+    evidence = FakeQueryEvidence(
+        RetrievedEvidence(
+            active_index=True,
+            candidates=(),
+            retrieval_trace_id=None,
+            active_lexical_index_id="lexical-concept-fallback",
+        )
+    )
+    app = create_app(
+        settings=_settings(test_database_url, tmp_path),
+        database=database,
+        storage=LocalStorage(tmp_path),
+        provider_registry=_registry(provider),
+        query_evidence=evidence,
+    )
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        course = await client.post("/api/v1/courses", json={"title": "操作系统"})
+        course_id = course.json()["id"]
+        principal = LocalPrincipalProvider().resolve("127.0.0.1")
+        course_record = await CourseRepository(database).get(
+            CourseScope(principal=principal, course_id=course_id)
+        )
+        assert course_record is not None
+        document_id, revision_id, chunk_id, content_sha256 = await _seed_revision(
+            database,
+            principal=principal,
+            user_id=course_record.user_id,
+            course_id=course_id,
+        )
+        evidence.result = RetrievedEvidence(
+            active_index=True,
+            candidates=(
+                _authorized(
+                    course_id,
+                    document_id=document_id,
+                    revision_id=revision_id,
+                    chunk_id=chunk_id,
+                    content_sha256=content_sha256,
+                ),
+            ),
+            retrieval_trace_id=None,
+            active_lexical_index_id="lexical-concept-fallback",
+        )
+        provider.abstain_evidence = True
+
+        response = await client.post(
+            f"/api/v1/courses/{course_id}/queries",
+            json={
+                "question": "根据当前课程资料解释进程",
+                "concept_context": {
+                    "label": "进程",
+                    "anchors": [
+                        {
+                            "document_id": document_id,
+                            "revision_id": revision_id,
+                            "chunk_id": chunk_id,
+                        }
+                    ],
+                },
+            },
+        )
+        generic_response = await client.post(
+            f"/api/v1/courses/{course_id}/queries",
+            json={"question": "什么是进程?"},
+        )
+
+    assert response.status_code == 202
+    body = response.json()
+    assert body["status"] == "answered"
+    assert body["answer"]["answer_basis"] == "ai_general_knowledge"
+    assert body["answer"]["citations"] == []
+    assert body["usage"]["total_tokens"] == 30
+    assert generic_response.status_code == 202
+    generic_body = generic_response.json()
+    assert generic_body["status"] == "answered"
+    assert generic_body["answer"]["answer_basis"] == "ai_general_knowledge"
+    assert len(provider.requests) == 2
+    assert len(provider.fallback_requests) == 2
+    assert provider.fallback_requests[0].payload["current_question"] == (
+        "请用通识知识解释“进程”，给出简短定义、常见作用和一个例子。"  # noqa: RUF001
+    )
+    assert provider.fallback_requests[1].payload["current_question"] == "什么是进程?"
     await database.dispose()
 
 

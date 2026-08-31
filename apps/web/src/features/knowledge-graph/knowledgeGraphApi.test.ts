@@ -26,11 +26,11 @@ describe('knowledgeGraphApi', () => {
     vi.stubGlobal('fetch', fetchMock)
     const controller = new AbortController()
 
-    await expect(
-      knowledgeGraphApi.getCourseKnowledgeGraph('course/one', controller.signal),
-    ).resolves.toEqual(validGraph)
+    await expect(knowledgeGraphApi.getCourseKnowledgeGraph('course/one', controller.signal)).resolves.toEqual(
+      validGraph,
+    )
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/courses/course%2Fone/knowledge-graph?node_limit=14&edge_limit=30',
+      '/api/v1/courses/course%2Fone/knowledge-graph?node_limit=48&edge_limit=120',
       {
         credentials: 'include',
         headers: { Accept: 'application/json' },
@@ -50,9 +50,7 @@ describe('knowledgeGraphApi', () => {
       ),
     )
 
-    const error = await knowledgeGraphApi
-      .getCourseKnowledgeGraph('missing')
-      .catch((reason: unknown) => reason)
+    const error = await knowledgeGraphApi.getCourseKnowledgeGraph('missing').catch((reason: unknown) => reason)
 
     expect(error).toBeInstanceOf(KnowledgeGraphApiError)
     expect(error).toMatchObject({ status: 404, message: '课程不存在' })

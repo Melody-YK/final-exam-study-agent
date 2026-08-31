@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import cast
@@ -224,6 +224,28 @@ def _retrieval_diagnostic(
     if final.code is EvidenceGateCode.NO_CANDIDATES:
         return RetrievalDiagnostic.NO_CANDIDATES
     return RetrievalDiagnostic.LOW_RELEVANCE
+
+
+def _is_evidence_abstention(execution: AnswerExecution) -> bool:
+    answer = execution.answer
+    return (
+        answer is not None
+        and answer.status is AnswerStatus.ABSTAINED
+        and answer.refusal is not None
+        and answer.refusal.code == "INSUFFICIENT_EVIDENCE"
+    )
+
+
+def _add_usage(
+    execution: AnswerExecution,
+    previous_usage: dict[str, int],
+) -> AnswerExecution:
+    if not previous_usage:
+        return execution
+    usage = dict(execution.usage)
+    for key, value in previous_usage.items():
+        usage[key] = usage.get(key, 0) + value
+    return replace(execution, usage=usage)
 
 
 class QueryRepository:
@@ -1494,6 +1516,25 @@ class QueryService:
                 learner_memories=learner_memories,
                 standalone_question=plan.standalone_question,
             )
+            if _is_evidence_abstention(execution):
+                fallback_question = question
+                fallback_standalone: str | None = plan.standalone_question
+                if concept_context is not None:
+                    fallback_question = (
+                        f"请用通识知识解释“{concept_context.label}”，"  # noqa: RUF001
+                        "给出简短定义、常见作用和一个例子。"
+                    )
+                    fallback_standalone = None
+                general_execution = await self._general_answering.answer(
+                    query_id=query_id,
+                    question=fallback_question,
+                    diagnostic=f"{diagnostic.value}:evidence_bound_abstention",
+                    conversation_context=conversation_context,
+                    conversation_summary=conversation_summary,
+                    learner_memories=learner_memories,
+                    standalone_question=fallback_standalone,
+                )
+                execution = _add_usage(general_execution, execution.usage)
         else:
             execution = await self._general_answering.answer(
                 query_id=query_id,

@@ -6,6 +6,7 @@
   "scripts": {
     "build": "npm run typecheck && vite build",
     "dev": "vite",
+    "format-check": "prettier --check .prettierrc package.json vite.config.ts src/app/AuthProvider.test.tsx src/app/CourseSetup.test.tsx src/features/auth/AuthPage.test.tsx src/test/fixtures.ts",
     "generate:api": "openapi-typescript ../../packages/contracts/openapi/openapi.json -o src/api/generated/schema.ts",
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run",
@@ -39,6 +40,7 @@
     "globals": "^16.4.0",
     "jsdom": "^27.0.0",
     "openapi-typescript": "^7.13.0",
+    "prettier": "3.9.6",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.46.1",
     "vite": "^8.1.5",

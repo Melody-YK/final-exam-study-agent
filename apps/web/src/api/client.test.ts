@@ -1,12 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  answeredSnapshot,
-  documentRecord,
-  noteRecord,
-  problem,
-  sourcePreview,
-} from '../test/fixtures'
+import { answeredSnapshot, documentRecord, noteRecord, problem, sourcePreview } from '../test/fixtures'
 import type { NoteBatchSnapshot } from './types'
 import { StudyApiClient } from './client'
 
@@ -21,13 +15,10 @@ describe('StudyApiClient', () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify(problem({ status: 401, code: 'AUTH_REQUIRED', title: '需要登录' })),
-          {
-            status: 401,
-            headers: { 'Content-Type': 'application/problem+json' },
-          },
-        ),
+        new Response(JSON.stringify(problem({ status: 401, code: 'AUTH_REQUIRED', title: '需要登录' })), {
+          status: 401,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
       )
       .mockResolvedValueOnce(
         new Response(JSON.stringify(account), {
@@ -48,9 +39,7 @@ describe('StudyApiClient', () => {
     ).resolves.toEqual(account)
     await expect(client.logout()).resolves.toBeUndefined()
 
-    expect(fetchMock.mock.calls[0]?.[1]).toEqual(
-      expect.objectContaining({ credentials: 'include' }),
-    )
+    expect(fetchMock.mock.calls[0]?.[1]).toEqual(expect.objectContaining({ credentials: 'include' }))
     expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/v1/auth/login')
     expect(fetchMock.mock.calls[2]?.[0]).toBe('/api/v1/auth/logout')
   })
@@ -114,9 +103,7 @@ describe('StudyApiClient', () => {
       display_name: '复习同学',
       invite_code: 'invite-code-123456',
     })
-    expect(fetchMock.mock.calls[1]?.[1]).toEqual(
-      expect.objectContaining({ method: 'PATCH', credentials: 'include' }),
-    )
+    expect(fetchMock.mock.calls[1]?.[1]).toEqual(expect.objectContaining({ method: 'PATCH', credentials: 'include' }))
     expect(JSON.parse(String((fetchMock.mock.calls[1]?.[1] as RequestInit).body))).toEqual({
       role: 'admin',
       status: 'active',
@@ -125,9 +112,7 @@ describe('StudyApiClient', () => {
     expect(JSON.parse(String((fetchMock.mock.calls[2]?.[1] as RequestInit).body))).toEqual({
       expires_in_days: 14,
     })
-    expect(fetchMock.mock.calls[4]?.[1]).toEqual(
-      expect.objectContaining({ method: 'DELETE', credentials: 'include' }),
-    )
+    expect(fetchMock.mock.calls[4]?.[1]).toEqual(expect.objectContaining({ method: 'DELETE', credentials: 'include' }))
   })
 
   it('sends only the optional conversation and graph context fields that are provided', async () => {
@@ -252,12 +237,7 @@ describe('StudyApiClient', () => {
       '/api/v1/learner-memories/memory%2F1',
       '/api/v1/learner-memories/memory%2F1',
     ])
-    expect(fetchMock.mock.calls.map(([, init]) => init?.method)).toEqual([
-      undefined,
-      'POST',
-      'PUT',
-      'DELETE',
-    ])
+    expect(fetchMock.mock.calls.map(([, init]) => init?.method)).toEqual([undefined, 'POST', 'PUT', 'DELETE'])
   })
 
   it('uses the generated note and knowledge-graph source preview routes', async () => {
@@ -273,9 +253,7 @@ describe('StudyApiClient', () => {
     const client = new StudyApiClient('/api/v1')
 
     await expect(client.getNoteSourcePreview('note/1', 'source/1')).resolves.toEqual(preview)
-    await expect(
-      client.getKnowledgeGraphSourcePreview('course/1', 'revision/1', 'chunk/1'),
-    ).resolves.toEqual(preview)
+    await expect(client.getKnowledgeGraphSourcePreview('course/1', 'revision/1', 'chunk/1')).resolves.toEqual(preview)
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       '/api/v1/notes/note%2F1/sources/source%2F1/preview',
@@ -301,7 +279,7 @@ describe('StudyApiClient', () => {
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       '/api/v1/admin/courses',
       '/api/v1/admin/courses/course%2F1/notes',
-      '/api/v1/admin/courses/course%2F1/knowledge-graph?node_limit=14&edge_limit=30',
+      '/api/v1/admin/courses/course%2F1/knowledge-graph?node_limit=48&edge_limit=120',
     ])
     expect(fetchMock.mock.calls.every(([, init]) => init.credentials === 'include')).toBe(true)
   })
@@ -341,13 +319,10 @@ describe('StudyApiClient', () => {
         }),
       )
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify(documentRecord({ id: 'document-upload', status: 'uploaded' })),
-          {
-            status: 202,
-            headers: { 'Content-Type': 'application/json' },
-          },
-        ),
+        new Response(JSON.stringify(documentRecord({ id: 'document-upload', status: 'uploaded' })), {
+          status: 202,
+          headers: { 'Content-Type': 'application/json' },
+        }),
       )
     vi.stubGlobal('fetch', fetchMock)
     const progress = vi.fn()
@@ -621,11 +596,7 @@ describe('StudyApiClient', () => {
       '/api/v1/courses/course%2F1/learning-units/unit%2F1/evidence-supplements',
       '/api/v1/courses/course%2F1/learning-units/unit%2F1/evidence-supplements/supplement%2F1',
     ])
-    expect(fetchMock.mock.calls.map(([, init]) => init?.credentials)).toEqual([
-      'include',
-      'include',
-      'include',
-    ])
+    expect(fetchMock.mock.calls.map(([, init]) => init?.credentials)).toEqual(['include', 'include', 'include'])
     expect(JSON.parse(String((fetchMock.mock.calls[1]?.[1] as RequestInit).body))).toEqual({
       source_id: 'source-1',
       role: 'complete_prototype',
@@ -671,19 +642,15 @@ describe('StudyApiClient', () => {
         FakeEventSource.latest = this
       }
 
-      readonly addEventListener = vi.fn(
-        (eventType: string, listener: (event: { data: string }) => void) => {
-          const listeners = this.listeners.get(eventType) ?? new Set()
-          listeners.add(listener)
-          this.listeners.set(eventType, listeners)
-        },
-      )
+      readonly addEventListener = vi.fn((eventType: string, listener: (event: { data: string }) => void) => {
+        const listeners = this.listeners.get(eventType) ?? new Set()
+        listeners.add(listener)
+        this.listeners.set(eventType, listeners)
+      })
 
-      readonly removeEventListener = vi.fn(
-        (eventType: string, listener: (event: { data: string }) => void) => {
-          this.listeners.get(eventType)?.delete(listener)
-        },
-      )
+      readonly removeEventListener = vi.fn((eventType: string, listener: (event: { data: string }) => void) => {
+        this.listeners.get(eventType)?.delete(listener)
+      })
 
       dispatch(eventType: string, data: string): void {
         this.listeners.get(eventType)?.forEach((listener) => listener({ data }))
@@ -714,18 +681,10 @@ describe('StudyApiClient', () => {
 
     expect(stream.url).toBe('/api/v1/parse-jobs/job-1/events')
     expect(onOpen).toHaveBeenCalledOnce()
-    expect(onEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ sequence: 3, data: { status: 'parsing' } }),
-    )
-    expect(stream.addEventListener).toHaveBeenCalledWith(
-      'job.page_checkpointed',
-      expect.any(Function),
-    )
+    expect(onEvent).toHaveBeenCalledWith(expect.objectContaining({ sequence: 3, data: { status: 'parsing' } }))
+    expect(stream.addEventListener).toHaveBeenCalledWith('job.page_checkpointed', expect.any(Function))
     expect(onError).toHaveBeenCalledOnce()
-    expect(stream.removeEventListener).toHaveBeenCalledWith(
-      'job.page_checkpointed',
-      expect.any(Function),
-    )
+    expect(stream.removeEventListener).toHaveBeenCalledWith('job.page_checkpointed', expect.any(Function))
     expect(stream.close).toHaveBeenCalledOnce()
   })
 })

@@ -6,6 +6,10 @@
 
 本地 API 和 Web 都只绑定 loopback。任何 production 模式在认证、数据库和 Secret 未配置时必须拒绝启动。
 
+## 格式化
+
+Python 用 Ruff，前端用 Prettier（版本锁定在 `apps/web/package.json`，风格见 `apps/web/.prettierrc`）。`make format` 同时格式化两者，`make format-check` 只检查不写入，并已并入根 `make check`。Prettier 的文件范围由 `apps/web/.prettierignore` 限定：`dist/` 与 `src/api/generated/` 不在范围内，生成类型必须通过 `make generate` 重新生成，禁止手改（见 [CONTRIBUTING.md](../CONTRIBUTING.md)）。
+
 ## TDD
 
 每个可测试切片遵循：

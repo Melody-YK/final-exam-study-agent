@@ -54,6 +54,7 @@ CHECK_ALL_QUICK=1 ./scripts/check_all.sh
 
 详细说明：
 
+- [贡献指南](CONTRIBUTING.md)
 - [架构与运行边界](docs/architecture.md)
 - [评测协议](docs/evaluation.md)
 - [演示脚本](docs/demo.md)

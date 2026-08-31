@@ -1,6 +1,8 @@
 import type {
+  AuthUser,
   Citation,
   CitationSource,
+  Course,
   DocumentRecord,
   LabTrace,
   NoteRecord,
@@ -22,6 +24,25 @@ export function problem(overrides: Partial<ProblemDetails> = {}): ProblemDetails
     retryable: false,
     retry_after_ms: null,
     field_errors: [],
+    ...overrides,
+  }
+}
+
+export function authUser(overrides: Partial<AuthUser> = {}): AuthUser {
+  return {
+    id: 'account-1',
+    email: 'student@example.com',
+    display_name: '复习同学',
+    role: 'user',
+    ...overrides,
+  }
+}
+
+export function course(overrides: Partial<Course> = {}): Course {
+  return {
+    id: 'course-1',
+    title: '操作系统',
+    lifecycle: 'active',
     ...overrides,
   }
 }

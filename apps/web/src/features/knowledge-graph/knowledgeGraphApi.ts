@@ -26,12 +26,9 @@ export class KnowledgeGraphApiError extends Error {
   }
 }
 
-async function getCourseKnowledgeGraph(
-  courseId: string,
-  signal?: AbortSignal,
-): Promise<KnowledgeGraphResponse> {
+async function getCourseKnowledgeGraph(courseId: string, signal?: AbortSignal): Promise<KnowledgeGraphResponse> {
   const response = await fetch(
-    `/api/v1/courses/${encodeURIComponent(courseId)}/knowledge-graph?node_limit=14&edge_limit=30`,
+    `/api/v1/courses/${encodeURIComponent(courseId)}/knowledge-graph?node_limit=48&edge_limit=120`,
     {
       credentials: 'include',
       headers: { Accept: 'application/json' },
