@@ -60,6 +60,8 @@ describe('CourseSetup', () => {
     renderCourseSetup()
 
     expect(await screen.findByText('还没有课程，从下面创建一个工作区。')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '第一次使用说明' })).toHaveTextContent('第一次使用 Finals Desk')
+    expect(screen.getByText('上传并等索引')).toBeInTheDocument()
   })
 
   it('selects an existing course from the list', async () => {

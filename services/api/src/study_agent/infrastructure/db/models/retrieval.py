@@ -124,6 +124,47 @@ class ChunkEmbeddingModel(Base):
     )
 
 
+class EmbeddingCacheModel(Base):
+    """Global content-addressed embedding cache shared across users and revisions.
+
+    The cache key is (embedding model, chunk content hash): identical text under
+    the same model contract always produces the same vector, so a hit skips a
+    paid embedding call regardless of which user or revision owns the chunk.
+    """
+
+    __tablename__ = "embedding_cache"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["embedding_model_id", "dimensions"],
+            ["embedding_models.id", "embedding_models.dimensions"],
+            name="fk_embedding_cache_model_dimension",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint(
+            "embedding_model_id", "content_sha256", name="uq_embedding_cache_model_content"
+        ),
+        CheckConstraint("dimensions > 0", name="ck_embedding_cache_dimensions"),
+        CheckConstraint(
+            "vector_dims(embedding) = dimensions",
+            name="ck_embedding_cache_vector_dimensions",
+        ),
+        CheckConstraint(
+            "content_sha256 ~ '^[0-9a-f]{64}$'",
+            name="ck_embedding_cache_content_hash",
+        ),
+        Index("ix_embedding_cache_model_content", "embedding_model_id", "content_sha256"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    embedding_model_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    dimensions: Mapped[int] = mapped_column(Integer, nullable=False)
+    embedding: Mapped[list[float]] = mapped_column(VECTOR(), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class IndexJobModel(Base):
     __tablename__ = "index_jobs"
     __table_args__ = (

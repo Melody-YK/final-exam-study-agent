@@ -47,6 +47,7 @@ class AuthorizedEvidence:
     score: float
     document_deletion_epoch: int
     provenance: tuple[str, ...]
+    parent_text: str = ""
 
     def __post_init__(self) -> None:
         if not self.document_name.strip():

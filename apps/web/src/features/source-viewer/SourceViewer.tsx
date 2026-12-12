@@ -65,7 +65,8 @@ function PdfCanvas({ source }: { source: SourcePreview }) {
         destroy = () => task.destroy()
         const document = await task.promise
         const page = await document.getPage(source.locator.ordinal)
-        const viewport = page.getViewport({ scale: 1.35 })
+        const renderScale = Math.min(2.5, Math.max(1.5, (window.devicePixelRatio || 1) * 1.25))
+        const viewport = page.getViewport({ scale: renderScale })
         const canvas = canvasRef.current
         if (!canvas || cancelled) return
         canvas.width = viewport.width
@@ -306,7 +307,7 @@ export function SourceViewer({ source, onClose }: SourceViewerProps) {
       }
       onClose={onClose}
       open={source !== null}
-      size="wide"
+      size="source"
       title="来源"
     >
       {source ? (

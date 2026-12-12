@@ -5,9 +5,13 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Sequence
 
-from study_contracts import Block, Chunk, Page, SourceLocator, canonical_sha256
+from study_contracts import Block, BlockType, Chunk, Page, SourceLocator, canonical_sha256
 
 DEFAULT_MAX_CHARS = 1_200
+DEFAULT_OVERLAP_CHARS = 100
+# Table/formula/code blocks carry self-contained structure; mixing them with
+# surrounding prose hurts both retrieval precision and quote fidelity.
+_ATOMIC_BLOCK_TYPES = frozenset({BlockType.TABLE, BlockType.FORMULA, BlockType.CODE})
 
 
 def chunk_pages(
@@ -15,6 +19,7 @@ def chunk_pages(
     *,
     revision_id: str,
     max_chars: int = DEFAULT_MAX_CHARS,
+    overlap_chars: int = DEFAULT_OVERLAP_CHARS,
 ) -> list[Chunk]:
     """Derive stable chunks without crossing a source page or section boundary."""
 
@@ -22,13 +27,15 @@ def chunk_pages(
         raise ValueError("revision_id must not be blank")
     if max_chars <= 0:
         raise ValueError("max_chars must be positive")
+    if overlap_chars < 0:
+        raise ValueError("overlap_chars must not be negative")
     page_ordinals = [page.ordinal for page in pages]
     if page_ordinals != sorted(set(page_ordinals)):
         raise ValueError("pages must be ordered by unique ordinal")
 
     drafts: list[_ChunkDraft] = []
     for page in pages:
-        drafts.extend(_chunk_page(page, max_chars=max_chars))
+        drafts.extend(_chunk_page(page, max_chars=max_chars, overlap_chars=overlap_chars))
 
     chunks: list[Chunk] = []
     for ordinal, draft in enumerate(drafts, start=1):
@@ -75,7 +82,7 @@ class _ChunkDraft:
         self.source_block_ids = source_block_ids
 
 
-def _chunk_page(page: Page, *, max_chars: int) -> list[_ChunkDraft]:
+def _chunk_page(page: Page, *, max_chars: int, overlap_chars: int) -> list[_ChunkDraft]:
     blocks = sorted(page.blocks, key=lambda block: block.reading_order)
     by_id = {block.id: block for block in blocks}
     drafts: list[_ChunkDraft] = []
@@ -108,8 +115,12 @@ def _chunk_page(page: Page, *, max_chars: int) -> list[_ChunkDraft]:
             flush()
         current_section = section
 
+        # Atomic blocks (table/formula/code) never share a chunk with prose:
+        # flush the running buffer, emit the block on its own, then flush again
+        # so the following prose starts a fresh chunk.
+        atomic = block.type in _ATOMIC_BLOCK_TYPES
         candidate = _joined_length(current_texts, block.text)
-        if current_texts and candidate <= max_chars:
+        if not atomic and current_texts and candidate <= max_chars:
             current_texts.append(block.text)
             _append_unique(current_ids, block.id)
             continue
@@ -123,7 +134,8 @@ def _chunk_page(page: Page, *, max_chars: int) -> list[_ChunkDraft]:
         context_length = len("\n\n".join(context_texts))
         separator_length = 2 if context_texts else 0
         fragment_limit = max(1, max_chars - context_length - separator_length)
-        fragments = _split_text(block.text, fragment_limit)
+        overlap = max(0, min(overlap_chars, fragment_limit // 4))
+        fragments = _split_text(block.text, fragment_limit, overlap)
 
         for index, fragment in enumerate(fragments):
             current_texts = [*context_texts, fragment]
@@ -132,6 +144,8 @@ def _chunk_page(page: Page, *, max_chars: int) -> list[_ChunkDraft]:
                 _append_unique(current_ids, source_id)
             if index < len(fragments) - 1:
                 flush()
+        if atomic:
+            flush()
 
     flush()
     return drafts
@@ -164,30 +178,38 @@ def _fit_context(texts: list[str], *, max_chars: int) -> list[str]:
     return [joined]
 
 
-def _split_text(text: str, limit: int) -> list[str]:
+def _split_text(text: str, limit: int, overlap: int = 0) -> list[str]:
+    """Split on sentence/newline boundaries; consecutive fragments overlap.
+
+    The overlap is carved out of the fragment budget (``step = limit - overlap``)
+    so every fragment stays within ``limit`` while still repeating roughly
+    ``overlap`` trailing characters from its predecessor.
+    """
     if len(text) <= limit:
         return [text]
     fragments: list[str] = []
-    remaining = text
-    while remaining:
-        if len(remaining) <= limit:
-            fragments.append(remaining)
+    start = 0
+    while start < len(text):
+        window_end = min(start + limit, len(text))
+        if window_end >= len(text):
+            fragment = text[start:].strip()
+            if fragment:
+                fragments.append(fragment)
             break
         boundary = max(
-            remaining.rfind("\n", 0, limit + 1),
-            remaining.rfind("。", 0, limit + 1),
-            remaining.rfind(" ", 0, limit + 1),
+            text.rfind("\n", start, window_end + 1),
+            text.rfind("。", start, window_end + 1),
+            text.rfind(" ", start, window_end + 1),
         )
-        if boundary <= 0:
-            boundary = limit
-        elif remaining[boundary] == "。":
+        if boundary <= start:
+            boundary = window_end
+        elif text[boundary] == "。":
             boundary += 1
-        fragment = remaining[:boundary].strip()
-        if not fragment:
-            fragment = remaining[:limit]
-            boundary = limit
-        fragments.append(fragment)
-        remaining = remaining[boundary:].strip()
+        fragment = text[start:boundary].strip()
+        if fragment:
+            fragments.append(fragment)
+        start = max(boundary - overlap, start + 1) if overlap else boundary
+        start = min(start, len(text))
     return fragments
 
 

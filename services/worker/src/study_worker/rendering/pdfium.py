@@ -74,8 +74,7 @@ def render_pdf_page(
         try:
             width_points, height_points = page.get_size()
             if not all(
-                math.isfinite(value) and value > 0
-                for value in (width_points, height_points)
+                math.isfinite(value) and value > 0 for value in (width_points, height_points)
             ):
                 raise PdfRenderError("PDF_RENDER_INVALID")
             width = math.ceil(width_points * PDF_RENDER_SCALE)

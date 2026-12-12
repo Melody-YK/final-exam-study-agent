@@ -1,11 +1,12 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { BookOpen, BookPlus, ChevronRight, LoaderCircle, LogOut } from 'lucide-react'
+import { BookOpen, BookPlus, ChevronRight, Compass, LoaderCircle, LogOut } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import { ApiError, studyApi } from '../api/client'
 import type { AuthUser } from '../api/types'
 import { ErrorNotice } from '../components/ui/ErrorNotice'
 import { IconButton } from '../components/ui/IconButton'
+import { onboardingSteps } from './onboarding'
 
 interface CourseSetupProps {
   account: AuthUser
@@ -86,7 +87,45 @@ export function CourseSetup({ account, onSelected, onSignOut }: CourseSetupProps
             ))}
           </div>
         ) : (
-          <p className="course-setup__empty">还没有课程，从下面创建一个工作区。</p>
+          <>
+            <p className="course-setup__empty">还没有课程，从下面创建一个工作区。</p>
+            <section className="course-setup__first-run" aria-label="第一次使用说明">
+              <header>
+                <span aria-hidden="true" className="course-setup__first-run-icon">
+                  <Compass size={17} />
+                </span>
+                <div>
+                  <strong>第一次使用 Finals Desk</strong>
+                  <p>
+                    先建一个课程工作区，进入后会自动出现 {onboardingSteps.length} 张操作卡。
+                  </p>
+                </div>
+              </header>
+              <ol>
+                <li>
+                  <span>01</span>
+                  <div>
+                    <strong>创建课程</strong>
+                    <p>一门课对应一个工作区，课程之间互不混合。</p>
+                  </div>
+                </li>
+                <li>
+                  <span>02</span>
+                  <div>
+                    <strong>上传并等索引</strong>
+                    <p>课件先解析成可定位片段，索引就绪后才能问答和生成笔记。</p>
+                  </div>
+                </li>
+                <li>
+                  <span>03</span>
+                  <div>
+                    <strong>按顺序学习</strong>
+                    <p>问答验资料，笔记做整理，图谱看关系，最后用练习检验。</p>
+                  </div>
+                </li>
+              </ol>
+            </section>
+          </>
         )}
 
         <form className="course-setup__form" onSubmit={onSubmit}>

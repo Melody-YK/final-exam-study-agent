@@ -26,9 +26,23 @@ export class KnowledgeGraphApiError extends Error {
   }
 }
 
-async function getCourseKnowledgeGraph(courseId: string, signal?: AbortSignal): Promise<KnowledgeGraphResponse> {
+// The core request fits inside the 48-node budget; "显示更多" asks for the API maximum
+// (100 nodes / 300 edges) so a real course can show every ranked concept.
+const CORE_GRAPH_LIMITS = { nodeLimit: 48, edgeLimit: 120 } as const
+const EXPANDED_GRAPH_LIMITS = { nodeLimit: 100, edgeLimit: 300 } as const
+
+interface GetCourseKnowledgeGraphOptions {
+  expanded?: boolean
+  signal?: AbortSignal
+}
+
+async function getCourseKnowledgeGraph(
+  courseId: string,
+  { expanded = false, signal }: GetCourseKnowledgeGraphOptions = {},
+): Promise<KnowledgeGraphResponse> {
+  const { nodeLimit, edgeLimit } = expanded ? EXPANDED_GRAPH_LIMITS : CORE_GRAPH_LIMITS
   const response = await fetch(
-    `/api/v1/courses/${encodeURIComponent(courseId)}/knowledge-graph?node_limit=48&edge_limit=120`,
+    `/api/v1/courses/${encodeURIComponent(courseId)}/knowledge-graph?node_limit=${nodeLimit}&edge_limit=${edgeLimit}`,
     {
       credentials: 'include',
       headers: { Accept: 'application/json' },

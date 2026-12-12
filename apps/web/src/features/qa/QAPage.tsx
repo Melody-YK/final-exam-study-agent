@@ -8,21 +8,16 @@ import {
   ExternalLink,
   History,
   LoaderCircle,
+  Map as MapIcon,
   MessageSquarePlus,
   Search,
   ShieldCheck,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 
 import { ApiError, studyApi } from '../../api/client'
-import type {
-  Citation,
-  CitationSource,
-  ConversationRecord,
-  QueryConceptContext,
-  QuerySnapshot,
-} from '../../api/types'
+import type { Citation, CitationSource, ConversationRecord, QueryConceptContext, QuerySnapshot } from '../../api/types'
 import { useWorkspace } from '../../app/WorkspaceContext'
 import { ErrorNotice } from '../../components/ui/ErrorNotice'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -41,6 +36,14 @@ const stages = [
 interface SuggestedQueryDraft {
   question: string
   conceptContext?: QueryConceptContext
+}
+
+interface CitationRequest {
+  courseId: string
+  conversationId: string | null
+  queryId: string
+  citationId: string
+  requestId: number
 }
 
 function conceptContextFromRouteState(value: unknown): QueryConceptContext | undefined {
@@ -138,10 +141,9 @@ function upsertConversation(
   conversations: ConversationRecord[] | undefined,
   conversation: ConversationRecord,
 ): ConversationRecord[] {
-  return [
-    conversation,
-    ...(conversations ?? []).filter((item) => item.id !== conversation.id),
-  ].toSorted((left, right) => Date.parse(right.updated_at) - Date.parse(left.updated_at))
+  return [conversation, ...(conversations ?? []).filter((item) => item.id !== conversation.id)].toSorted(
+    (left, right) => Date.parse(right.updated_at) - Date.parse(left.updated_at),
+  )
 }
 
 function QueryTurn({
@@ -152,8 +154,7 @@ function QueryTurn({
   onOpenCitation: (queryId: string, citationId: string) => void
 }) {
   const queryClient = useQueryClient()
-  const [streamConnection, setStreamConnection] =
-    useState<Exclude<QueryStreamConnection, 'connecting'>>('reconnecting')
+  const [streamConnection, setStreamConnection] = useState<Exclude<QueryStreamConnection, 'connecting'>>('reconnecting')
   const query = useQuery({
     queryKey: ['query', initialSnapshot.id],
     queryFn: () => studyApi.getQuery(initialSnapshot.id),
@@ -170,18 +171,13 @@ function QueryTurn({
   }, [initialSnapshot, queryClient])
 
   useEffect(() => {
-    queryClient.setQueryData<QuerySnapshot[]>(
-      ['conversation-queries', snapshot.conversation_id],
-      (current = []) => {
-        const exists = current.some((item) => item.id === snapshot.id)
-        const updated = exists
-          ? current.map((item) => (item.id === snapshot.id ? snapshot : item))
-          : [...current, snapshot]
-        return updated.toSorted(
-          (left, right) => Date.parse(left.created_at) - Date.parse(right.created_at),
-        )
-      },
-    )
+    queryClient.setQueryData<QuerySnapshot[]>(['conversation-queries', snapshot.conversation_id], (current = []) => {
+      const exists = current.some((item) => item.id === snapshot.id)
+      const updated = exists
+        ? current.map((item) => (item.id === snapshot.id ? snapshot : item))
+        : [...current, snapshot]
+      return updated.toSorted((left, right) => Date.parse(left.created_at) - Date.parse(right.created_at))
+    })
   }, [queryClient, snapshot])
 
   useEffect(() => {
@@ -207,8 +203,7 @@ function QueryTurn({
 
   const answer = snapshot.answer
   const stageIndex = activeStageIndex(snapshot)
-  const snapshotFailure =
-    snapshot.status === 'failed' ? (snapshot.failure_code ?? 'QUERY_FAILED') : null
+  const snapshotFailure = snapshot.status === 'failed' ? (snapshot.failure_code ?? 'QUERY_FAILED') : null
   const snapshotProviderError = snapshotFailure?.startsWith('PROVIDER_') === true
 
   return (
@@ -247,9 +242,7 @@ function QueryTurn({
             )}
           </header>
           {answer.answer_basis === 'ai_general_knowledge' ? (
-            <p className="answer-basis-note">
-              未找到可验证的课程来源。以下内容由 AI 根据通用知识生成，仅作补充参考。
-            </p>
+            <p className="answer-basis-note">未找到可验证的课程来源。以下内容由 AI 根据通用知识生成，仅作补充参考。</p>
           ) : null}
           <div className="answer-markdown">{answer.answer_markdown}</div>
           <div className="claim-list">
@@ -295,6 +288,14 @@ function QueryTurn({
           </div>
         </article>
       ) : null}
+      {snapshot.status === 'answered' || snapshot.status === 'abstained' ? (
+        <p className="qa-turn__map-link">
+          <Link className="button button--small" to={`/semantic-map?query=${snapshot.id}`}>
+            <MapIcon aria-hidden="true" size={14} />
+            在语义地图中查看
+          </Link>
+        </p>
+      ) : null}
       {snapshotFailure ? (
         <div className="provider-gate" role="alert">
           <AlertCircle aria-hidden="true" size={18} />
@@ -315,19 +316,24 @@ export function QAPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const routeDraft = useMemo(() => suggestedQueryFromRouteState(location.state), [location.state])
-  const [question, setQuestion] = useState(() => routeDraft?.question ?? '')
-  const [conceptContext, setConceptContext] = useState<QueryConceptContext | undefined>(
-    () => routeDraft?.conceptContext,
-  )
-  const [requestedConversationId, setRequestedConversationId] = useState<string | null | undefined>(
-    () => (routeDraft === null ? undefined : null),
+  const [draft, setDraft] = useState<SuggestedQueryDraft>(() => routeDraft ?? { question: '' })
+  const { question, conceptContext } = draft
+  const [requestedConversationId, setRequestedConversationId] = useState<string | null | undefined>(() =>
+    routeDraft === null ? undefined : null,
   )
   const [memoryOpen, setMemoryOpen] = useState(false)
   const [source, setSource] = useState<{
     courseId: string
+    conversationId: string | null
     queryId: string
     value: CitationSource
   } | null>(null)
+  const [citationError, setCitationError] = useState<{
+    courseId: string
+    conversationId: string | null
+    error: unknown
+  } | null>(null)
+  const citationRequestId = useRef(0)
   const threadEndRef = useRef<HTMLDivElement>(null)
   const providerReady = capabilities?.provider.status === 'available'
 
@@ -356,9 +362,7 @@ export function QAPage() {
     [conversations.data, courseId],
   )
   const latestConversationId = conversationEntries[0]?.id ?? null
-  const requestedConversationAvailable = conversationEntries.some(
-    (item) => item.id === requestedConversationId,
-  )
+  const requestedConversationAvailable = conversationEntries.some((item) => item.id === requestedConversationId)
   const conversationId =
     requestedConversationId === undefined
       ? latestConversationId
@@ -368,6 +372,11 @@ export function QAPage() {
           ? requestedConversationId
           : latestConversationId
   const selectedConversation = conversationEntries.find((item) => item.id === conversationId)
+
+  useEffect(() => () => {
+    // Invalidate work when its course/conversation leaves the view or the page unmounts.
+    citationRequestId.current += 1
+  }, [courseId, conversationId])
 
   const conversationQueries = useQuery({
     queryKey: ['conversation-queries', conversationId],
@@ -392,13 +401,14 @@ export function QAPage() {
       )
       queryClient.setQueryData(['conversation-queries', conversation.id], [])
       setRequestedConversationId(conversation.id)
-      setSource(null)
+      closeSource()
     },
   })
 
   const createQuery = useMutation({
-    mutationFn: async ({ prompt, context }: { prompt: string; context?: QueryConceptContext }) => {
+    mutationFn: async ({ prompt, draft: submittedDraft }: { prompt: string; draft: SuggestedQueryDraft }) => {
       const targetConversation = selectedConversation
+      const context = submittedDraft.conceptContext
       const snapshot = context
         ? await studyApi.createQuery(courseId, prompt, targetConversation?.id, context)
         : targetConversation
@@ -406,7 +416,7 @@ export function QAPage() {
           : await studyApi.createQuery(courseId, prompt)
       return { conversation: targetConversation, prompt, snapshot }
     },
-    onSuccess: ({ conversation, prompt, snapshot }) => {
+    onSuccess: ({ conversation, prompt, snapshot }, { draft: submittedDraft }) => {
       const baseConversation: ConversationRecord = conversation ?? {
         id: snapshot.conversation_id,
         course_id: snapshot.course_id,
@@ -432,35 +442,51 @@ export function QAPage() {
         upsertConversation(current, updatedConversation),
       )
       queryClient.setQueryData(['query', snapshot.id], snapshot)
-      queryClient.setQueryData<QuerySnapshot[]>(
-        ['conversation-queries', snapshot.conversation_id],
-        (current = []) =>
-          [...current.filter((item) => item.id !== snapshot.id), snapshot].toSorted(
-            (left, right) => Date.parse(left.created_at) - Date.parse(right.created_at),
-          ),
+      queryClient.setQueryData<QuerySnapshot[]>(['conversation-queries', snapshot.conversation_id], (current = []) =>
+        [...current.filter((item) => item.id !== snapshot.id), snapshot].toSorted(
+          (left, right) => Date.parse(left.created_at) - Date.parse(right.created_at),
+        ),
       )
       setRequestedConversationId(snapshot.conversation_id)
-      setQuestion('')
-      setConceptContext(undefined)
+      // Keep edits made while this request was pending, including their concept anchors.
+      setDraft((current) => current === submittedDraft ? { question: '' } : current)
     },
   })
 
   const citationMutation = useMutation({
-    mutationFn: ({
-      queryId,
-      citationId,
-    }: {
-      courseId: string
-      queryId: string
-      citationId: string
-    }) => studyApi.getCitation(queryId, citationId),
-    onSuccess: (value, variables) =>
+    mutationFn: ({ queryId, citationId }: CitationRequest) =>
+      studyApi.getCitation(queryId, citationId),
+    onSuccess: (value, variables) => {
+      if (variables.requestId !== citationRequestId.current) return
       setSource({
         courseId: variables.courseId,
+        conversationId: variables.conversationId,
         queryId: variables.queryId,
         value,
-      }),
+      })
+    },
+    onError: (error, variables) => {
+      if (variables.requestId !== citationRequestId.current) return
+      setCitationError({
+        courseId: variables.courseId,
+        conversationId: variables.conversationId,
+        error,
+      })
+    },
   })
+
+  const closeSource = () => {
+    citationRequestId.current += 1
+    setSource(null)
+    setCitationError(null)
+    citationMutation.reset()
+  }
+
+  const openCitation = (queryId: string, citationId: string) => {
+    const requestId = ++citationRequestId.current
+    setCitationError(null)
+    citationMutation.mutate({ courseId, conversationId, queryId, citationId, requestId })
+  }
 
   const latestTurnId = turns.at(-1)?.id
   useEffect(() => {
@@ -470,12 +496,9 @@ export function QAPage() {
 
   const providerError =
     createQuery.error instanceof ApiError &&
-    [
-      'PROVIDER_NOT_CONFIGURED',
-      'PROVIDER_TIMEOUT',
-      'PROVIDER_UNAVAILABLE',
-      'PROVIDER_RATE_LIMITED',
-    ].includes(createQuery.error.problem.code)
+    ['PROVIDER_NOT_CONFIGURED', 'PROVIDER_TIMEOUT', 'PROVIDER_UNAVAILABLE', 'PROVIDER_RATE_LIMITED'].includes(
+      createQuery.error.problem.code,
+    )
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -489,9 +512,9 @@ export function QAPage() {
       createConversation.isPending
     )
       return
-    setSource(null)
+    closeSource()
     createQuery.reset()
-    createQuery.mutate({ prompt, context: conceptContext })
+    createQuery.mutate({ prompt, draft })
   }
 
   return (
@@ -521,10 +544,11 @@ export function QAPage() {
           </button>
           <button
             className="button button--small qa-conversations__new"
-            disabled={
-              !conversationStateReady || createConversation.isPending || createQuery.isPending
-            }
-            onClick={() => createConversation.mutate()}
+            disabled={!conversationStateReady || createConversation.isPending || createQuery.isPending}
+            onClick={() => {
+              closeSource()
+              createConversation.mutate()
+            }}
             type="button"
           >
             {createConversation.isPending ? (
@@ -548,23 +572,19 @@ export function QAPage() {
                 <button
                   aria-current={conversation.id === conversationId ? 'true' : undefined}
                   className={
-                    conversation.id === conversationId
-                      ? 'qa-conversations__item is-active'
-                      : 'qa-conversations__item'
+                    conversation.id === conversationId ? 'qa-conversations__item is-active' : 'qa-conversations__item'
                   }
                   disabled={createQuery.isPending}
                   onClick={() => {
                     setRequestedConversationId(conversation.id)
-                    setSource(null)
+                    closeSource()
                   }}
                   type="button"
                 >
                   <span>{conversation.title}</span>
                   <small>
                     {conversation.turn_count} 轮
-                    {queryTimeLabel(conversation.updated_at)
-                      ? ` · ${queryTimeLabel(conversation.updated_at)}`
-                      : ''}
+                    {queryTimeLabel(conversation.updated_at) ? ` · ${queryTimeLabel(conversation.updated_at)}` : ''}
                   </small>
                   {conversation.latest_question ? <em>{conversation.latest_question}</em> : null}
                 </button>
@@ -572,9 +592,7 @@ export function QAPage() {
             ))}
           </ol>
         )}
-        {createConversation.isError ? (
-          <ErrorNotice error={createConversation.error} title="无法新建会话" />
-        ) : null}
+        {createConversation.isError ? <ErrorNotice error={createConversation.error} title="无法新建会话" /> : null}
       </section>
       <section
         aria-label={selectedConversation ? `${selectedConversation.title}消息` : '会话消息'}
@@ -603,9 +621,7 @@ export function QAPage() {
             <QueryTurn
               initialSnapshot={snapshot}
               key={snapshot.id}
-              onOpenCitation={(queryId, citationId) =>
-                citationMutation.mutate({ courseId, queryId, citationId })
-              }
+              onOpenCitation={openCitation}
             />
           ))
         )}
@@ -614,8 +630,8 @@ export function QAPage() {
         ) : createQuery.isError ? (
           <ErrorNotice error={createQuery.error} title="问题未提交" />
         ) : null}
-        {citationMutation.isError ? (
-          <ErrorNotice error={citationMutation.error} title="来源不可用" />
+        {citationError?.courseId === courseId && citationError.conversationId === conversationId ? (
+          <ErrorNotice error={citationError.error} title="来源不可用" />
         ) : null}
         <div aria-hidden="true" ref={threadEndRef} />
       </section>
@@ -629,13 +645,12 @@ export function QAPage() {
           maxLength={2000}
           onChange={(event) => {
             const value = event.target.value
-            setQuestion(value)
-            if (
-              conceptContext &&
-              !value.toLocaleLowerCase().includes(conceptContext.label.toLocaleLowerCase())
-            ) {
-              setConceptContext(undefined)
-            }
+            setDraft({
+              question: value,
+              conceptContext: conceptContext && value.toLocaleLowerCase().includes(conceptContext.label.toLocaleLowerCase())
+                ? conceptContext
+                : undefined,
+            })
           }}
           placeholder={providerReady ? '输入课程问题' : 'Provider 不可用'}
           rows={2}
@@ -662,14 +677,10 @@ export function QAPage() {
         </button>
       </form>
       <SourceViewer
-        onClose={() => setSource(null)}
-        source={source?.courseId === courseId ? source.value : null}
+        onClose={closeSource}
+        source={source?.courseId === courseId && source.conversationId === conversationId ? source.value : null}
       />
-      <LearnerMemoryModal
-        courseId={courseId}
-        onClose={() => setMemoryOpen(false)}
-        open={memoryOpen}
-      />
+      <LearnerMemoryModal courseId={courseId} onClose={() => setMemoryOpen(false)} open={memoryOpen} />
     </div>
   )
 }

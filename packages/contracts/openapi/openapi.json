@@ -1229,6 +1229,486 @@
         "title": "DeletionResponse",
         "type": "object"
       },
+      "DictionaryClaimResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "constraint_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "applicability",
+                  "calculation",
+                  "misconception",
+                  "boundary"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Constraint Kind"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/DictionaryEvidenceResponse"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "alias",
+              "definition",
+              "scope",
+              "prerequisite",
+              "common_question",
+              "constraint",
+              "relation"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "ordinal": {
+            "minimum": 0.0,
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "relation_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "broader",
+                  "narrower",
+                  "prerequisite",
+                  "measure",
+                  "mechanism",
+                  "contrast",
+                  "related"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relation Type"
+          },
+          "target_concept_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Concept Key"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "text",
+          "ordinal",
+          "evidence"
+        ],
+        "title": "DictionaryClaimResponse",
+        "type": "object"
+      },
+      "DictionaryEntryResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activated At"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/DictionaryClaimResponse"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "concept_key": {
+            "title": "Concept Key",
+            "type": "string"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "failure_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Summary"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "provider_alias": {
+            "title": "Provider Alias",
+            "type": "string"
+          },
+          "provider_model": {
+            "title": "Provider Model",
+            "type": "string"
+          },
+          "source_fingerprint": {
+            "title": "Source Fingerprint",
+            "type": "string"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "building",
+              "active",
+              "superseded",
+              "stale",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "usage": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Usage",
+            "type": "object"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "course_id",
+          "concept_key",
+          "version",
+          "status",
+          "stale",
+          "source_fingerprint",
+          "prompt_version",
+          "provider_alias",
+          "provider_model",
+          "usage",
+          "created_at",
+          "updated_at",
+          "claims"
+        ],
+        "title": "DictionaryEntryResponse",
+        "type": "object"
+      },
+      "DictionaryEvidenceResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "chunk_ordinal": {
+            "minimum": 1.0,
+            "title": "Chunk Ordinal",
+            "type": "integer"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "document_name": {
+            "title": "Document Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "locator_kind": {
+            "enum": [
+              "page",
+              "slide",
+              "section"
+            ],
+            "title": "Locator Kind",
+            "type": "string"
+          },
+          "page_ordinal": {
+            "minimum": 1.0,
+            "title": "Page Ordinal",
+            "type": "integer"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "revision_id": {
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "section_path": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Section Path",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "document_id",
+          "document_name",
+          "revision_id",
+          "chunk_id",
+          "locator_kind",
+          "page_ordinal",
+          "section_path",
+          "chunk_ordinal",
+          "quote"
+        ],
+        "title": "DictionaryEvidenceResponse",
+        "type": "object"
+      },
+      "DictionaryJobCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "concept_keys": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Concept Keys",
+            "type": "array"
+          }
+        },
+        "title": "DictionaryJobCreateRequest",
+        "type": "object"
+      },
+      "DictionaryJobResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_count": {
+            "minimum": 0.0,
+            "title": "Attempt Count",
+            "type": "integer"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "completed_count": {
+            "minimum": 0.0,
+            "title": "Completed Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "failed_count": {
+            "minimum": 0.0,
+            "title": "Failed Count",
+            "type": "integer"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "requested_count": {
+            "minimum": 0.0,
+            "title": "Requested Count",
+            "type": "integer"
+          },
+          "runner_enabled": {
+            "title": "Runner Enabled",
+            "type": "boolean"
+          },
+          "source_fingerprint": {
+            "title": "Source Fingerprint",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "retry_wait",
+              "partial_success",
+              "succeeded",
+              "stale",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "source_fingerprint",
+          "requested_count",
+          "completed_count",
+          "failed_count",
+          "attempt_count",
+          "runner_enabled",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "DictionaryJobResponse",
+        "type": "object"
+      },
+      "DictionaryVersionListResponse": {
+        "properties": {
+          "concept_key": {
+            "title": "Concept Key",
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/DictionaryVersionResponse"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "concept_key",
+          "versions"
+        ],
+        "title": "DictionaryVersionListResponse",
+        "type": "object"
+      },
+      "DictionaryVersionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activated At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "provider_model": {
+            "title": "Provider Model",
+            "type": "string"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "status",
+          "stale",
+          "provider_model",
+          "created_at"
+        ],
+        "title": "DictionaryVersionResponse",
+        "type": "object"
+      },
       "DocumentCreate": {
         "additionalProperties": false,
         "properties": {
@@ -2417,6 +2897,13 @@
               }
             ],
             "title": "Revision Id"
+          },
+          "search_aliases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Search Aliases",
+            "type": "array"
           }
         },
         "required": [
@@ -3642,7 +4129,9 @@
         "enum": [
           "exam_focus",
           "outline",
-          "complete"
+          "complete",
+          "concept_primer",
+          "exam_practice"
         ],
         "title": "NoteBatchStyle",
         "type": "string"
@@ -5263,6 +5752,204 @@
         "title": "QueryCreate",
         "type": "object"
       },
+      "QueryOverlayCandidateResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor_source": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anchor Source"
+          },
+          "chunk_id": {
+            "minLength": 1,
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "cited": {
+            "title": "Cited",
+            "type": "boolean"
+          },
+          "document_id": {
+            "minLength": 1,
+            "title": "Document Id",
+            "type": "string"
+          },
+          "document_name": {
+            "maxLength": 1024,
+            "title": "Document Name",
+            "type": "string"
+          },
+          "fusion_rank": {
+            "minimum": 0.0,
+            "title": "Fusion Rank",
+            "type": "integer"
+          },
+          "retrieval_source": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieval Source"
+          },
+          "revision_id": {
+            "minLength": 1,
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "round_indexes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Round Indexes",
+            "type": "array"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "revision_id",
+          "document_id",
+          "document_name",
+          "fusion_rank",
+          "cited"
+        ],
+        "title": "QueryOverlayCandidateResponse",
+        "type": "object"
+      },
+      "QueryOverlayResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/QueryOverlayCandidateResponse"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "map_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map Version Id"
+          },
+          "missing_candidate_count": {
+            "minimum": 0.0,
+            "title": "Missing Candidate Count",
+            "type": "integer"
+          },
+          "provenance_available": {
+            "title": "Provenance Available",
+            "type": "boolean"
+          },
+          "query_id": {
+            "minLength": 1,
+            "title": "Query Id",
+            "type": "string"
+          },
+          "query_status": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Query Status",
+            "type": "string"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/QueryOverlayRoundResponse"
+            },
+            "title": "Rounds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "query_id",
+          "query_status",
+          "missing_candidate_count",
+          "provenance_available"
+        ],
+        "title": "QueryOverlayResponse",
+        "type": "object"
+      },
+      "QueryOverlayRoundResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "active_index": {
+            "title": "Active Index",
+            "type": "boolean"
+          },
+          "candidate_count": {
+            "minimum": 0.0,
+            "title": "Candidate Count",
+            "type": "integer"
+          },
+          "eligible_count": {
+            "minimum": 0.0,
+            "title": "Eligible Count",
+            "type": "integer"
+          },
+          "index": {
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "retrieval_trace_id": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieval Trace Id"
+          }
+        },
+        "required": [
+          "index",
+          "candidate_count",
+          "eligible_count",
+          "active_index"
+        ],
+        "title": "QueryOverlayRoundResponse",
+        "type": "object"
+      },
       "QueryResponse": {
         "properties": {
           "answer": {
@@ -5678,6 +6365,595 @@
           "note_workflow"
         ],
         "title": "RuntimeCapabilitiesResponse",
+        "type": "object"
+      },
+      "SemanticMapBoundsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "max_x": {
+            "title": "Max X",
+            "type": "number"
+          },
+          "max_y": {
+            "title": "Max Y",
+            "type": "number"
+          },
+          "min_x": {
+            "title": "Min X",
+            "type": "number"
+          },
+          "min_y": {
+            "title": "Min Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "min_x",
+          "max_x",
+          "min_y",
+          "max_y"
+        ],
+        "title": "SemanticMapBoundsResponse",
+        "type": "object"
+      },
+      "SemanticMapBuildResponse": {
+        "additionalProperties": false,
+        "description": "Safe, user-facing rebuild status; never carries paths, SQL, or text.",
+        "properties": {
+          "action": {
+            "enum": [
+              "rebuild",
+              "invalidate_only"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "attempt_count": {
+            "minimum": 0.0,
+            "title": "Attempt Count",
+            "type": "integer"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "requested_source_generation": {
+            "minimum": 1.0,
+            "title": "Requested Source Generation",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "retry_wait",
+              "succeeded",
+              "stale",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "action",
+          "requested_source_generation",
+          "attempt_count",
+          "updated_at"
+        ],
+        "title": "SemanticMapBuildResponse",
+        "type": "object"
+      },
+      "SemanticMapPointDetailResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "chunk_id": {
+            "minLength": 1,
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "chunk_ordinal": {
+            "minimum": 1.0,
+            "title": "Chunk Ordinal",
+            "type": "integer"
+          },
+          "document_id": {
+            "minLength": 1,
+            "title": "Document Id",
+            "type": "string"
+          },
+          "document_name": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Document Name",
+            "type": "string"
+          },
+          "excerpt": {
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "locator_kind": {
+            "enum": [
+              "page",
+              "slide",
+              "section"
+            ],
+            "title": "Locator Kind",
+            "type": "string"
+          },
+          "page_ordinal": {
+            "minimum": 1.0,
+            "title": "Page Ordinal",
+            "type": "integer"
+          },
+          "revision_id": {
+            "minLength": 1,
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "section_path": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Section Path",
+            "type": "array"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "revision_id",
+          "document_id",
+          "document_name",
+          "x",
+          "y",
+          "locator_kind",
+          "page_ordinal",
+          "chunk_ordinal",
+          "excerpt"
+        ],
+        "title": "SemanticMapPointDetailResponse",
+        "type": "object"
+      },
+      "SemanticMapPointResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "chunk_id": {
+            "minLength": 1,
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "chunk_ordinal": {
+            "minimum": 1.0,
+            "title": "Chunk Ordinal",
+            "type": "integer"
+          },
+          "content_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Content Sha256",
+            "type": "string"
+          },
+          "document_id": {
+            "minLength": 1,
+            "title": "Document Id",
+            "type": "string"
+          },
+          "document_name": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Document Name",
+            "type": "string"
+          },
+          "excerpt": {
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "locator_kind": {
+            "enum": [
+              "page",
+              "slide",
+              "section"
+            ],
+            "title": "Locator Kind",
+            "type": "string"
+          },
+          "page_ordinal": {
+            "minimum": 1.0,
+            "title": "Page Ordinal",
+            "type": "integer"
+          },
+          "revision_id": {
+            "minLength": 1,
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "section_path": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Section Path",
+            "type": "array"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "revision_id",
+          "document_id",
+          "document_name",
+          "x",
+          "y",
+          "locator_kind",
+          "page_ordinal",
+          "chunk_ordinal",
+          "excerpt",
+          "content_sha256"
+        ],
+        "title": "SemanticMapPointResponse",
+        "type": "object"
+      },
+      "SemanticMapResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm": {
+            "anyOf": [
+              {
+                "enum": [
+                  "umap",
+                  "pca",
+                  "deterministic"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Algorithm"
+          },
+          "algorithm_version": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Algorithm Version"
+          },
+          "bounds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SemanticMapBoundsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "build": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SemanticMapBuildResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "course_id": {
+            "minLength": 1,
+            "title": "Course Id",
+            "type": "string"
+          },
+          "dimensions": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimensions"
+          },
+          "embedding_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Model"
+          },
+          "embedding_model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Model Id"
+          },
+          "embedding_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Provider"
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "title": "Parameters",
+            "type": "object"
+          },
+          "point_count": {
+            "minimum": 0.0,
+            "title": "Point Count",
+            "type": "integer"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/SemanticMapPointResponse"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "random_seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Random Seed"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "source_fingerprint": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Fingerprint"
+          },
+          "status": {
+            "enum": [
+              "not_ready",
+              "building",
+              "ready",
+              "stale"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          }
+        },
+        "required": [
+          "course_id",
+          "status",
+          "point_count"
+        ],
+        "title": "SemanticMapResponse",
+        "type": "object"
+      },
+      "SemanticMapSearchMatchResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "chunk_id": {
+            "minLength": 1,
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "chunk_ordinal": {
+            "minimum": 1.0,
+            "title": "Chunk Ordinal",
+            "type": "integer"
+          },
+          "document_id": {
+            "minLength": 1,
+            "title": "Document Id",
+            "type": "string"
+          },
+          "document_name": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Document Name",
+            "type": "string"
+          },
+          "page_ordinal": {
+            "minimum": 1.0,
+            "title": "Page Ordinal",
+            "type": "integer"
+          },
+          "revision_id": {
+            "minLength": 1,
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "section_path": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Section Path",
+            "type": "array"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "revision_id",
+          "document_id",
+          "document_name",
+          "page_ordinal",
+          "chunk_ordinal",
+          "x",
+          "y"
+        ],
+        "title": "SemanticMapSearchMatchResponse",
+        "type": "object"
+      },
+      "SemanticMapSearchRequest": {
+        "additionalProperties": false,
+        "description": "Body-based search keeps private query text out of URLs and access logs.",
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "limit": {
+            "default": 200,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "query": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "SemanticMapSearchRequest",
+        "type": "object"
+      },
+      "SemanticMapSearchResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "map_version_id": {
+            "title": "Map Version Id",
+            "type": "string"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/SemanticMapSearchMatchResponse"
+            },
+            "title": "Matches",
+            "type": "array"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "map_version_id",
+          "total",
+          "truncated"
+        ],
+        "title": "SemanticMapSearchResponse",
         "type": "object"
       },
       "SourceLocator": {
@@ -7368,6 +8644,278 @@
         ]
       }
     },
+    "/api/v1/courses/{course_id}/knowledge-dictionary/entries/{concept_key}": {
+      "get": {
+        "operationId": "get_dictionary_entry_api_v1_courses__course_id__knowledge_dictionary_entries__concept_key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "concept_key",
+            "required": true,
+            "schema": {
+              "title": "Concept Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DictionaryEntryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Dictionary Entry",
+        "tags": [
+          "knowledge-dictionary"
+        ]
+      }
+    },
+    "/api/v1/courses/{course_id}/knowledge-dictionary/entries/{concept_key}/versions": {
+      "get": {
+        "operationId": "list_dictionary_versions_api_v1_courses__course_id__knowledge_dictionary_entries__concept_key__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "concept_key",
+            "required": true,
+            "schema": {
+              "title": "Concept Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DictionaryVersionListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Dictionary Versions",
+        "tags": [
+          "knowledge-dictionary"
+        ]
+      }
+    },
+    "/api/v1/courses/{course_id}/knowledge-dictionary/jobs": {
+      "post": {
+        "operationId": "create_dictionary_job_api_v1_courses__course_id__knowledge_dictionary_jobs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DictionaryJobCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DictionaryJobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Dictionary Job",
+        "tags": [
+          "knowledge-dictionary"
+        ]
+      }
+    },
+    "/api/v1/courses/{course_id}/knowledge-dictionary/jobs/latest": {
+      "get": {
+        "operationId": "get_latest_dictionary_job_api_v1_courses__course_id__knowledge_dictionary_jobs_latest_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DictionaryJobResponse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Latest Dictionary Job Api V1 Courses  Course Id  Knowledge Dictionary Jobs Latest Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Latest Dictionary Job",
+        "tags": [
+          "knowledge-dictionary"
+        ]
+      }
+    },
+    "/api/v1/courses/{course_id}/knowledge-dictionary/jobs/{job_id}": {
+      "get": {
+        "operationId": "get_dictionary_job_api_v1_courses__course_id__knowledge_dictionary_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DictionaryJobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Dictionary Job",
+        "tags": [
+          "knowledge-dictionary"
+        ]
+      }
+    },
     "/api/v1/courses/{course_id}/knowledge-graph": {
       "get": {
         "operationId": "get_course_knowledge_graph_api_v1_courses__course_id__knowledge_graph_get",
@@ -8613,6 +10161,257 @@
         "summary": "Get Review Queue",
         "tags": [
           "learning-loop"
+        ]
+      }
+    },
+    "/api/v1/courses/{course_id}/semantic-map": {
+      "get": {
+        "operationId": "get_course_semantic_map_api_v1_courses__course_id__semantic_map_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemanticMapResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Course Semantic Map",
+        "tags": [
+          "semantic-map"
+        ]
+      }
+    },
+    "/api/v1/courses/{course_id}/semantic-map/points/{revision_id}/{chunk_id}": {
+      "get": {
+        "description": "Authorized point detail; the point must belong to the current active source.",
+        "operationId": "get_course_semantic_map_point_api_v1_courses__course_id__semantic_map_points__revision_id___chunk_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chunk_id",
+            "required": true,
+            "schema": {
+              "title": "Chunk Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemanticMapPointDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Course Semantic Map Point",
+        "tags": [
+          "semantic-map"
+        ]
+      }
+    },
+    "/api/v1/courses/{course_id}/semantic-map/query-overlays/{query_id}": {
+      "get": {
+        "description": "Read-only retrieval overlay: final fused candidates plus cited evidence.",
+        "operationId": "get_course_semantic_map_query_overlay_api_v1_courses__course_id__semantic_map_query_overlays__query_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "query_id",
+            "required": true,
+            "schema": {
+              "title": "Query Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryOverlayResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Course Semantic Map Query Overlay",
+        "tags": [
+          "semantic-map"
+        ]
+      }
+    },
+    "/api/v1/courses/{course_id}/semantic-map/rebuild": {
+      "post": {
+        "description": "Idempotently enqueue a rebuild for the course's current source generation.",
+        "operationId": "request_course_semantic_map_rebuild_api_v1_courses__course_id__semantic_map_rebuild_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemanticMapBuildResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Course Semantic Map Rebuild",
+        "tags": [
+          "semantic-map"
+        ]
+      }
+    },
+    "/api/v1/courses/{course_id}/semantic-map/search": {
+      "post": {
+        "description": "Exact, principal-scoped text search over the current map's chunks.",
+        "operationId": "search_course_semantic_map_api_v1_courses__course_id__semantic_map_search_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "title": "Course Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SemanticMapSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemanticMapSearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Course Semantic Map",
+        "tags": [
+          "semantic-map"
         ]
       }
     },

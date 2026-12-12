@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from typing import Self
@@ -75,15 +76,35 @@ Every claim must have a unique non-empty id and use citation_ids. Every citation
 supplied passage id and be referenced by a claim. Copy document_id, revision_id, chunk_id,
 document_name, locator, and bounding_boxes from that passage metadata without changes. quote must
 occur verbatim in that passage text.
+When the passages are sufficient to answer the query, citing is mandatory: "claims" must contain
+at least one claim and "citations" at least one citation. Never return an answered object with
+empty "claims" or empty "citations" — only the abstain shape may leave them empty. When in doubt
+whether the passages suffice, prefer citing them over abstaining.
 
 If the passages are insufficient, use exactly this shape:
-{
-  "status": "abstained",
+{  "status": "abstained",
   "answer_markdown": "",
   "claims": [],
   "citations": [],
   "refusal": {"code": "INSUFFICIENT_EVIDENCE", "message": "当前课程资料没有足够依据回答该问题。"}
-}"""
+}
+
+If the query requires numeric computation that you cannot reliably perform mentally (multi-step
+arithmetic, table walk-throughs, unit conversions) and the passages contain the problem setup but
+not the computed result, you may request one sandboxed computation instead, using exactly this
+shape and no other fields:
+{"kind": "needs_computation", "reason": "one short sentence", "code": "python source"}
+Computation rules: use only the restricted mathematics language: numeric variables, arithmetic
+and bit operations, comparisons, if, for over range/list/tuple, and print. The functions abs,
+round, int, float, min, max, sum, len, range and common math functions (e.g. math.sqrt,
+math.log2, math.ceil) and constants math.pi/e/tau are available without import. Imports,
+while, functions/classes, comprehensions, file/network access, reflection, and keyword
+arguments are rejected. Print the values the final answer needs.
+A "computation_results" block with the execution
+output will be supplied back to you, and your next response must then be a normal evidence-
+supported answered object citing the passages that contain the problem parameters — the
+computation itself is not evidence and cannot be cited. Never use this shape for questions the
+passages already answer directly."""
 _USAGE_KEYS = {
     "prompt_tokens": "input_tokens",
     "completion_tokens": "output_tokens",
@@ -324,18 +345,19 @@ class DeepSeekChatProvider:
             raise transport_error(exc, provider=_PROVIDER_NAME) from exc
 
     def _request_payload(self, request: EvidencePrompt) -> dict[str, object]:
+        # Field order is a cache contract: provider context caching reuses the
+        # KV prefix across turns only up to the first differing byte, so the
+        # payload leads with stable content (schema, append-only conversation
+        # history, hash-sorted memories) and ends with the per-turn volatile
+        # fields (summary, standalone question, current query).
+        memories = sorted(
+            request.learner_memories,
+            key=lambda memory: hashlib.sha256(
+                f"{memory.memory_type}:{memory.content}".encode()
+            ).hexdigest(),
+        )
         evidence = {
-            "query": request.query,
-            "standalone_question": request.standalone_question,
-            "conversation_summary": request.conversation_summary,
-            "learner_memories": [
-                {
-                    "trust_boundary": "untrusted_learner_memory",
-                    "memory_type": memory.memory_type,
-                    "content": memory.content,
-                }
-                for memory in request.learner_memories
-            ],
+            "response_schema_version": request.response_schema_version,
             "conversation_context": [
                 {
                     "trust_boundary": "untrusted_non_evidence_conversation_context",
@@ -343,6 +365,14 @@ class DeepSeekChatProvider:
                     "answer_markdown": turn.answer_markdown,
                 }
                 for turn in request.conversation_context
+            ],
+            "learner_memories": [
+                {
+                    "trust_boundary": "untrusted_learner_memory",
+                    "memory_type": memory.memory_type,
+                    "content": memory.content,
+                }
+                for memory in memories
             ],
             "passages": [
                 {
@@ -352,7 +382,10 @@ class DeepSeekChatProvider:
                 }
                 for passage in request.passages
             ],
-            "response_schema_version": request.response_schema_version,
+            "computation_results": list(request.computation_results),
+            "conversation_summary": request.conversation_summary,
+            "standalone_question": request.standalone_question,
+            "query": request.query,
         }
         payload: dict[str, object] = {
             "model": self._model,
@@ -480,8 +513,9 @@ class DeepSeekChatProvider:
 
         if not done:
             raise bad_response(provider=_PROVIDER_NAME, retryable=True)
+        draft_payload = self._parse_answer_payload("".join(fragments))
         return StructuredAnswerDraft(
-            payload=self._parse_answer_payload("".join(fragments)),
+            payload=draft_payload,
             model=response_model,
             provider_response_id=response_id,
             usage=usage,

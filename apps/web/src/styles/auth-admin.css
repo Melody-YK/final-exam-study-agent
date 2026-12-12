@@ -7,9 +7,9 @@
 
 .auth-brand {
   align-items: center;
-  background: #173c2f;
-  border-right: 6px solid #d7b75d;
-  color: #ffffff;
+  background: var(--brand-surface);
+  border-right: 6px solid var(--brand-accent);
+  color: var(--on-brand);
   display: flex;
   gap: 24px;
   padding: clamp(36px, 6vw, 84px);
@@ -17,8 +17,8 @@
 
 .auth-brand__mark {
   align-items: center;
-  border: 1px solid rgb(255 255 255 / 52%);
-  border-radius: 7px;
+  border: var(--border-width) solid var(--on-brand-line);
+  border-radius: var(--radius-lg);
   display: flex;
   flex: 0 0 54px;
   font-size: 15px;
@@ -29,7 +29,7 @@
 
 .auth-brand p,
 .admin-topbar__brand p {
-  color: #b8d2c4;
+  color: var(--on-brand-muted);
   font-size: 11px;
   font-weight: 800;
 }
@@ -43,8 +43,8 @@
 
 .auth-brand__signal {
   align-items: center;
-  border-top: 1px solid rgb(255 255 255 / 20%);
-  color: #dce9e2;
+  border-top: var(--border-width) solid var(--on-brand-line);
+  color: var(--on-brand-muted);
   display: flex;
   font-size: 13px;
   gap: 9px;
@@ -56,7 +56,7 @@
 
 .auth-panel {
   align-items: center;
-  background: #f5f7f5;
+  background: var(--surface-subtle);
   display: flex;
   justify-content: center;
   padding: 32px;
@@ -76,9 +76,9 @@
 
 .auth-heading__icon {
   align-items: center;
-  background: #e5eee8;
-  border: 1px solid #c6d8cc;
-  border-radius: 7px;
+  background: var(--success-surface);
+  border: 1px solid var(--success-border);
+  border-radius: var(--radius-lg);
   color: var(--accent);
   display: flex;
   flex: 0 0 44px;
@@ -115,14 +115,14 @@
 .auth-form input {
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   min-height: 44px;
   padding: 9px 11px;
   width: 100%;
 }
 
 .auth-form input::placeholder {
-  color: #8a958e;
+  color: var(--text-muted);
 }
 
 .auth-submit {
@@ -146,14 +146,14 @@
 }
 
 .admin-shell {
-  background: #f4f6f4;
+  background: var(--surface-subtle);
   min-height: 100vh;
 }
 
 .admin-topbar {
   align-items: center;
-  background: #173c2f;
-  color: #ffffff;
+  background: var(--brand-surface);
+  color: var(--on-brand);
   display: flex;
   height: 68px;
   justify-content: space-between;
@@ -188,13 +188,13 @@
 }
 
 .admin-account small {
-  color: #b8d2c4;
+  color: var(--on-brand-muted);
 }
 
 .admin-topbar .icon-button {
   background: transparent;
-  border-color: rgb(255 255 255 / 35%);
-  color: #ffffff;
+  border-color: var(--on-brand-line);
+  color: var(--on-brand);
 }
 
 .admin-layout {
@@ -204,7 +204,7 @@
 }
 
 .admin-sidebar {
-  background: #e9eeea;
+  background: var(--surface-subtle);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -228,8 +228,8 @@
 
 .admin-nav a {
   align-items: center;
-  border-radius: 6px;
-  color: #34423a;
+  border-radius: var(--radius-md);
+  color: var(--text);
   display: flex;
   font-size: 13px;
   font-weight: 680;
@@ -240,7 +240,7 @@
 }
 
 .admin-nav a:hover {
-  background: rgb(255 255 255 / 65%);
+  background: var(--surface-translucent);
 }
 
 .admin-nav a.active {
@@ -337,7 +337,7 @@
 .admin-table-wrap {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-lg);
   overflow-x: auto;
 }
 
@@ -376,7 +376,7 @@
 
 .role-badge {
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-lg);
   display: inline-flex;
   font-size: 11px;
   font-weight: 750;
@@ -384,15 +384,15 @@
 }
 
 .role-badge--admin {
-  background: #fff3d3;
-  border-color: #ddc77f;
-  color: #795300;
+  background: var(--warning-surface);
+  border-color: var(--warning-border);
+  color: var(--warning-ink);
 }
 
 .role-badge--user {
-  background: #e8f1f9;
-  border-color: #bbcee0;
-  color: #285c8c;
+  background: var(--info-surface);
+  border-color: var(--info-border);
+  color: var(--info-ink);
 }
 
 .admin-table__empty {
@@ -499,7 +499,7 @@
   align-items: center;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   display: grid;
   gap: 10px;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -731,7 +731,7 @@
   }
 
   .auth-brand {
-    border-bottom: 5px solid #d7b75d;
+    border-bottom: 5px solid var(--brand-accent);
     border-right: 0;
     min-height: 220px;
     padding: 32px 24px;

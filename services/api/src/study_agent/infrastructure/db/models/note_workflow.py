@@ -72,7 +72,7 @@ class NoteGenerationBatchModel(Base):
             "mode IN ('merged', 'per_document')", name="ck_note_generation_batches_mode"
         ),
         CheckConstraint(
-            "style IN ('exam_focus', 'outline', 'complete')",
+            "style IN ('exam_focus', 'outline', 'complete', 'concept_primer', 'exam_practice')",
             name="ck_note_generation_batches_style",
         ),
         CheckConstraint(

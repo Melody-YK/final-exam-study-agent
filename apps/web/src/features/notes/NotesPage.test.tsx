@@ -833,10 +833,12 @@ describe('NotesPage', () => {
 
     await user.click(screen.getByRole('button', { name: '新建笔记' }))
 
-    expect(await screen.findAllByRole('radio')).toHaveLength(3)
+    expect(await screen.findAllByRole('radio')).toHaveLength(5)
     const exam = screen.getByRole('radio', { name: /考前速记/ })
     const outline = screen.getByRole('radio', { name: /结构提纲/ })
     const complete = screen.getByRole('radio', { name: /完整讲义/ })
+    expect(screen.getByRole('radio', { name: /概念入门/ })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /题型精练/ })).toBeInTheDocument()
     expect(exam).toBeChecked()
     expect(outline).not.toBeChecked()
     expect(complete).not.toBeChecked()

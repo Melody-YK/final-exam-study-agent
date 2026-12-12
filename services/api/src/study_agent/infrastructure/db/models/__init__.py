@@ -38,6 +38,12 @@ from study_agent.infrastructure.db.models.jobs import (
     PageCheckpointModel,
     ParseJobModel,
 )
+from study_agent.infrastructure.db.models.knowledge_dictionary import (
+    KnowledgeDictionaryClaimEvidenceModel,
+    KnowledgeDictionaryClaimModel,
+    KnowledgeDictionaryEntryModel,
+    KnowledgeDictionaryJobModel,
+)
 from study_agent.infrastructure.db.models.learning import (
     LearningMasteryModel,
     LearningUnitEvidenceSupplementModel,
@@ -77,10 +83,18 @@ from study_agent.infrastructure.db.models.note_workflow import (
 from study_agent.infrastructure.db.models.notes import NoteModel, NoteSourceModel
 from study_agent.infrastructure.db.models.retrieval import (
     ChunkEmbeddingModel,
+    EmbeddingCacheModel,
     EmbeddingModelModel,
     IndexJobModel,
     LexicalManifestModel,
     RetrievalTraceModel,
+)
+from study_agent.infrastructure.db.models.semantic_map import (
+    SemanticMapCurrentModel,
+    SemanticMapJobModel,
+    SemanticMapPointModel,
+    SemanticMapSourceStateModel,
+    SemanticMapVersionModel,
 )
 from study_agent.infrastructure.db.models.vision import VisionReviewRunModel
 
@@ -98,11 +112,16 @@ __all__ = [
     "DeletionJobModel",
     "DocumentModel",
     "DocumentRevisionModel",
+    "EmbeddingCacheModel",
     "EmbeddingModelModel",
     "IdempotencyRecordModel",
     "IndexJobModel",
     "JobArtifactModel",
     "JobEventModel",
+    "KnowledgeDictionaryClaimEvidenceModel",
+    "KnowledgeDictionaryClaimModel",
+    "KnowledgeDictionaryEntryModel",
+    "KnowledgeDictionaryJobModel",
     "LearnerMemoryModel",
     "LearningMasteryModel",
     "LearningUnitEvidenceSupplementModel",
@@ -150,6 +169,11 @@ __all__ = [
     "RevisionBlockModel",
     "RevisionChunkModel",
     "RevisionPageModel",
+    "SemanticMapCurrentModel",
+    "SemanticMapJobModel",
+    "SemanticMapPointModel",
+    "SemanticMapSourceStateModel",
+    "SemanticMapVersionModel",
     "StoredObjectModel",
     "UploadSessionModel",
     "UserModel",

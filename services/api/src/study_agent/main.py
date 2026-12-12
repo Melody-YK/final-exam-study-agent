@@ -1,6 +1,7 @@
+import asyncio
 import re
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
@@ -24,12 +25,14 @@ from study_agent.api.routers.admin_documents import router as admin_documents_ro
 from study_agent.api.routers.auth import router as auth_router
 from study_agent.api.routers.courses import router as courses_router
 from study_agent.api.routers.job_events import router as job_events_router
+from study_agent.api.routers.knowledge_dictionary import router as knowledge_dictionary_router
 from study_agent.api.routers.knowledge_graph import router as knowledge_graph_router
 from study_agent.api.routers.learner_memories import router as learner_memories_router
 from study_agent.api.routers.learning_loop import router as learning_loop_router
 from study_agent.api.routers.note_batches import router as note_batches_router
 from study_agent.api.routers.notes import router as notes_router
 from study_agent.api.routers.queries import router as queries_router
+from study_agent.api.routers.semantic_map import router as semantic_map_router
 from study_agent.api.routers.sources import router as sources_router
 from study_agent.api.routers.worker import router as worker_router
 from study_agent.api.routers.workspace import router as workspace_router
@@ -44,6 +47,7 @@ from study_agent.modules.answering.source_tokens import LocalReadTokenSigner
 from study_agent.modules.jobs.clock import SystemClock
 from study_agent.modules.jobs.presence import WorkerPresenceRegistry
 from study_agent.modules.jobs.waiter import AsyncioClaimWaiter, ClaimWaiter
+from study_agent.modules.knowledge_dictionary.jobs import KnowledgeDictionaryJobRunner
 from study_agent.modules.learning.runner import LearningBatchRunner
 from study_agent.modules.learning.service import LearningLoopService
 from study_agent.modules.notes.demo_runner import DemoNoteRunner
@@ -54,6 +58,7 @@ from study_agent.modules.retrieval.lexical import LexicalRetriever
 from study_agent.modules.retrieval.rerank import RerankService
 from study_agent.modules.retrieval.tokenizer import ChineseTokenizer
 from study_agent.modules.retrieval.trace import PostgresTraceStore
+from study_agent.modules.semantic_map.jobs import SemanticMapJobRunner
 from study_agent.observability.trace import trace_context
 from study_agent.providers.factory import ProviderRegistry, build_provider_registry
 from study_agent.providers.protocols import Clock
@@ -243,6 +248,7 @@ _VISION_REVIEW_PATH = re.compile(
 )
 _UPLOAD_DECLARATION_PATH = re.compile(r"^/api/v1/courses/[^/]+/documents$")
 _UPLOAD_BYTES_PATH = re.compile(r"^/api/v1/uploads/[^/]+$")
+_KNOWLEDGE_DICTIONARY_JOB_PATH = re.compile(r"^/api/v1/courses/[^/]+/knowledge-dictionary/jobs$")
 
 
 def _expensive_request_bucket(request: Request) -> tuple[str, int] | None:
@@ -254,6 +260,8 @@ def _expensive_request_bucket(request: Request) -> tuple[str, int] | None:
         or _VISION_REVIEW_PATH.fullmatch(path)
     ):
         return "provider-query", settings.query_requests_per_minute
+    if request.method == "POST" and _KNOWLEDGE_DICTIONARY_JOB_PATH.fullmatch(path):
+        return "knowledge-dictionary", settings.knowledge_dictionary_requests_per_minute
     if (request.method == "POST" and _UPLOAD_DECLARATION_PATH.fullmatch(path)) or (
         request.method == "PUT" and _UPLOAD_BYTES_PATH.fullmatch(path)
     ):
@@ -325,13 +333,82 @@ def create_app(
             hybrid,
         )
 
+    resolved_semantic_runner = (
+        SemanticMapJobRunner(
+            resolved_database,
+            repository_lease_seconds=resolved_settings.semantic_map_runner_lease_seconds,
+            max_attempts=resolved_settings.semantic_map_build_max_attempts,
+            retry_delay_seconds=resolved_settings.semantic_map_build_retry_seconds,
+            runner_id=f"semantic-map-api:{id(resolved_database)}",
+        )
+        if resolved_settings.semantic_map_runner_enabled
+        else None
+    )
+
+    resolved_dictionary_runner = (
+        KnowledgeDictionaryJobRunner(
+            resolved_database,
+            resolved_settings,
+            provider_registry=resolved_registry,
+            runner_id=f"knowledge-dictionary-api:{id(resolved_database)}",
+        )
+        if resolved_settings.knowledge_dictionary_runner_enabled
+        else None
+    )
+
+    async def _knowledge_dictionary_loop(runner: KnowledgeDictionaryJobRunner) -> None:
+        while True:
+            try:
+                outcome = await runner.run_once()
+            except Exception as exc:  # pragma: no cover - defensive loop guard
+                print(
+                    f"[knowledge-dictionary-runner] loop error {type(exc).__name__}: {exc}",
+                    flush=True,
+                )
+                outcome = None
+            await asyncio.sleep(
+                0.0
+                if outcome is not None
+                else resolved_settings.knowledge_dictionary_runner_poll_seconds
+            )
+
+    async def _semantic_map_loop(runner: SemanticMapJobRunner) -> None:
+        while True:
+            try:
+                outcome = await runner.run_once()
+            except Exception as exc:  # pragma: no cover - defensive loop guard
+                print(
+                    f"[semantic-map-runner] loop error {type(exc).__name__}: {exc}",
+                    flush=True,
+                )
+                outcome = None
+            await asyncio.sleep(
+                0.0 if outcome is not None else resolved_settings.semantic_map_runner_poll_seconds
+            )
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await resolved_note_runner.recover_pending()
         await resolved_learning_runner.recover_pending()
+        semantic_task: asyncio.Task[None] | None = None
+        dictionary_task: asyncio.Task[None] | None = None
+        if resolved_semantic_runner is not None:
+            semantic_task = asyncio.create_task(_semantic_map_loop(resolved_semantic_runner))
+        if resolved_dictionary_runner is not None:
+            dictionary_task = asyncio.create_task(
+                _knowledge_dictionary_loop(resolved_dictionary_runner)
+            )
         try:
             yield
         finally:
+            if semantic_task is not None:
+                semantic_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await semantic_task
+            if dictionary_task is not None:
+                dictionary_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await dictionary_task
             await resolved_learning_runner.shutdown()
             await resolved_note_runner.shutdown()
 
@@ -369,12 +446,14 @@ def create_app(
     application.include_router(auth_router)
     application.include_router(courses_router)
     application.include_router(job_events_router)
+    application.include_router(knowledge_dictionary_router)
     application.include_router(knowledge_graph_router)
     application.include_router(learning_loop_router)
     application.include_router(learner_memories_router)
     application.include_router(note_batches_router)
     application.include_router(notes_router)
     application.include_router(queries_router)
+    application.include_router(semantic_map_router)
     application.include_router(sources_router)
     application.include_router(worker_router)
     application.include_router(workspace_router)

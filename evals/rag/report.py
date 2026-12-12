@@ -38,6 +38,21 @@ class CitationObservation(ReportContract):
     supported: bool
 
 
+class FaithfulnessObservation(ReportContract):
+    """Aggregate LLM-judge verdict for one answered case (never carries raw text)."""
+
+    score: float = Field(ge=0, le=1)
+    supported_claims: int = Field(ge=0)
+    total_claims: int = Field(ge=1)
+    judge_model: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+
+    @model_validator(mode="after")
+    def supported_must_not_exceed_total(self) -> Self:
+        if self.supported_claims > self.total_claims:
+            raise ValueError("supported claims cannot exceed total claims")
+        return self
+
+
 class RagCaseObservation(ReportContract):
     schema_version: Literal["1.0"] = "1.0"
     query_id: str = Field(min_length=1, max_length=128)
@@ -48,6 +63,7 @@ class RagCaseObservation(ReportContract):
     abstained: bool
     refusal_code: str | None = None
     latency_ms: float = Field(ge=0)
+    faithfulness: FaithfulnessObservation | None = None
 
     @field_validator("query_id")
     @classmethod
@@ -98,6 +114,11 @@ class RagCaseObservation(ReportContract):
                 raise ValueError("abstention requires a refusal code and no citations")
         elif self.refusal_code is not None:
             raise ValueError("answered observations cannot include a refusal code")
+        if self.faithfulness is not None:
+            if self.abstained:
+                raise ValueError("faithfulness requires an answered observation")
+            if self.provider_boundary != "live-provider":
+                raise ValueError("faithfulness judging requires the live-provider boundary")
         return self
 
 
@@ -111,11 +132,15 @@ class RagCaseResult(ReportContract):
     expected_abstain: bool
     latency_ms: float = Field(ge=0)
     failure_codes: list[str]
+    faithfulness: FaithfulnessObservation | None = None
 
 
 class RagMetrics(ReportContract):
     recall_at_k: float = Field(ge=0, le=1)
+    recall_at_5: float = Field(ge=0, le=1)
+    recall_at_10: float = Field(ge=0, le=1)
     mean_reciprocal_rank: float = Field(ge=0, le=1)
+    faithfulness_mean: float | None = Field(default=None, ge=0, le=1)
     citation_support_rate: float = Field(ge=0, le=1)
     citation_coverage_rate: float = Field(ge=0, le=1)
     abstention_accuracy: float = Field(ge=0, le=1)
@@ -166,8 +191,11 @@ def build_rag_report(
         raise ValueError("credentials metadata belongs only to live-provider reports")
 
     answerable_recall: list[float] = []
+    recall_at_5_samples: list[float] = []
+    recall_at_10_samples: list[float] = []
     reciprocal_ranks: list[float] = []
     all_citations: list[CitationObservation] = []
+    faithfulness_scores: list[float] = []
     answered_cases = 0
     answered_with_citations = 0
     abstention_matches = 0
@@ -177,10 +205,13 @@ def build_rag_report(
         expected = queries[query_id]
         observation = by_query[query_id]
         relevant = set(expected["relevant_chunk_ids"])
-        top = observation.retrieved_chunk_ids[:limit]
+        retrieved = observation.retrieved_chunk_ids
+        top = retrieved[:limit]
         failures: list[str] = []
         if relevant:
             answerable_recall.append(len(relevant.intersection(top)) / len(relevant))
+            recall_at_5_samples.append(len(relevant.intersection(retrieved[:5])) / len(relevant))
+            recall_at_10_samples.append(len(relevant.intersection(retrieved[:10])) / len(relevant))
             first = next(
                 (rank for rank, chunk_id in enumerate(top, start=1) if chunk_id in relevant),
                 None,
@@ -203,6 +234,8 @@ def build_rag_report(
         if unsupported:
             failures.append("CITATION_UNSUPPORTED")
         all_citations.extend(observation.citations)
+        if observation.faithfulness is not None:
+            faithfulness_scores.append(observation.faithfulness.score)
         latencies.append(observation.latency_ms)
         cases.append(
             RagCaseResult(
@@ -215,12 +248,16 @@ def build_rag_report(
                 expected_abstain=expected_abstain,
                 latency_ms=observation.latency_ms,
                 failure_codes=failures,
+                faithfulness=observation.faithfulness,
             )
         )
     sorted_latencies = sorted(latencies)
     metrics = RagMetrics(
         recall_at_k=mean(answerable_recall) if answerable_recall else 0.0,
+        recall_at_5=mean(recall_at_5_samples) if recall_at_5_samples else 0.0,
+        recall_at_10=mean(recall_at_10_samples) if recall_at_10_samples else 0.0,
         mean_reciprocal_rank=mean(reciprocal_ranks) if reciprocal_ranks else 0.0,
+        faithfulness_mean=(mean(faithfulness_scores) if faithfulness_scores else None),
         citation_support_rate=(
             sum(item.supported for item in all_citations) / len(all_citations)
             if all_citations

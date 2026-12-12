@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   FilePlus2,
   LoaderCircle,
+  Map as MapIcon,
   MessageSquareText,
   Network,
   Radio,
@@ -117,6 +118,10 @@ function ReadyStudyActions({
             <Link className="button ready-study-actions__link" to="/graph">
               <Network aria-hidden="true" size={17} />
               查看概念地图
+            </Link>
+            <Link className="button ready-study-actions__link" to="/semantic-map">
+              <MapIcon aria-hidden="true" size={17} />
+              查看语义地图
             </Link>
             {providerAvailable ? (
               <Link className="button ready-study-actions__link" to="/qa">

@@ -203,12 +203,16 @@ async def test_native_handler_packages_full_pdf_with_failed_ocr_page(
     rendered_assets = [asset for asset in attempt.assets if asset.type is AssetType.RENDERED_PAGE]
     assert [asset.locator.ordinal for asset in rendered_assets] == [1, 2]
     assert all(asset.media_type == "image/png" for asset in rendered_assets)
-    assert all(asset.bbox_norm.model_dump(mode="json") == {
-        "x": 0.0,
-        "y": 0.0,
-        "width": 1.0,
-        "height": 1.0,
-    } for asset in rendered_assets)
+    assert all(
+        asset.bbox_norm.model_dump(mode="json")
+        == {
+            "x": 0.0,
+            "y": 0.0,
+            "width": 1.0,
+            "height": 1.0,
+        }
+        for asset in rendered_assets
+    )
     assert all(asset.metadata["render_backend"] == "pypdfium2" for asset in rendered_assets)
     assert _upload(reporter, "rendered-page-000001.png").payload.startswith(b"\x89PNG\r\n\x1a\n")
     assert [checkpoint.output_ref for checkpoint in reporter.checkpoints] == [

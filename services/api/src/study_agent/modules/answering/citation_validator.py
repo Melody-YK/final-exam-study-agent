@@ -51,6 +51,14 @@ class CitationValidator:
         if len(by_id) != len(authorized):
             raise CitationValidationError("authorized evidence identifiers are not unique")
 
+        # A course-grounded answer must actually cite: an empty claims/citations
+        # set used to slip through (empty set == empty set) and surface later as
+        # an uncited "answer", defeating the citation coverage contract.
+        if not answer.claims or not answer.citations:
+            raise CitationValidationError(
+                "course-grounded answers must cite evidence for their claims"
+            )
+
         referenced = {citation_id for claim in answer.claims for citation_id in claim.citation_ids}
         if referenced != {citation.id for citation in answer.citations}:
             raise CitationValidationError("citations must be used by at least one claim")
@@ -76,7 +84,9 @@ class CitationValidator:
                 raise CitationValidationError("citation bounding boxes do not match evidence")
 
             quote = _searchable_text(citation.quote)
-            source_text = _searchable_text(evidence.text)
+            # Parent retrieval: the model grounds on the full page section, so a
+            # quote may legitimately come from the parent context as well.
+            source_text = _searchable_text(evidence.text + "\n" + source.parent_text)
             if not quote or quote not in source_text:
                 raise CitationValidationError("citation quote does not occur in evidence")
         return answer

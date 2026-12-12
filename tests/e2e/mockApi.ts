@@ -382,21 +382,311 @@ function abstained(question: string, queryId: string, conversationId: string, cr
   }
 }
 
+// The demo course ranks more concepts than the core 48-node budget returns, so the core
+// response is truncated and the expanded request (API maximum) fills in the rest.
+function demoKnowledgeGraph(courseId: string, expanded: boolean) {
+  const courseNodeId = `course:${courseId}`
+  const documentNodeId = 'document:document-markdown-ready'
+  const conceptNodes = [
+    {
+      id: 'concept:process',
+      kind: 'concept',
+      label: '进程',
+      document_id: null,
+      revision_id: null,
+      page_count: null,
+      frequency: 9,
+      document_count: 1,
+      occurrence_count: 3,
+      occurrences: [
+        {
+          document_id: 'document-markdown-ready',
+          document_name: '调度算法.md',
+          revision_id: 'revision-markdown-active',
+          chunk_id: 'chunk-process',
+          locator_kind: 'section',
+          page_ordinal: 2,
+          section_path: ['调度算法', '进程调度'],
+          chunk_ordinal: 2,
+          count: 3,
+          excerpt: '进程是资源分配的基本单位，线程是调度的基本单位。',
+        },
+      ],
+      occurrences_truncated: false,
+    },
+    {
+      id: 'concept:scheduling',
+      kind: 'concept',
+      label: '调度',
+      document_id: null,
+      revision_id: null,
+      page_count: null,
+      frequency: 6,
+      document_count: 1,
+      occurrence_count: 2,
+      occurrences: [],
+      occurrences_truncated: false,
+    },
+  ]
+  const conceptEdges = [
+    {
+      id: 'edge:mentions:process',
+      source: documentNodeId,
+      target: 'concept:process',
+      kind: 'mentions',
+      weight: 9,
+    },
+    {
+      id: 'edge:co-occurs:process:scheduling',
+      source: 'concept:process',
+      target: 'concept:scheduling',
+      kind: 'co_occurs',
+      weight: 4,
+    },
+  ]
+  if (expanded) {
+    for (const [id, label, frequency] of [
+      ['thread', '线程', 5],
+      ['memory', '内存', 4],
+      ['filesystem', '文件', 3],
+    ] as const) {
+      conceptNodes.push({
+        id: `concept:${id}`,
+        kind: 'concept',
+        label,
+        document_id: null,
+        revision_id: null,
+        page_count: null,
+        frequency,
+        document_count: 1,
+        occurrence_count: 1,
+        occurrences: [],
+        occurrences_truncated: false,
+      })
+      conceptEdges.push({
+        id: `edge:mentions:${id}`,
+        source: documentNodeId,
+        target: `concept:${id}`,
+        kind: 'mentions',
+        weight: frequency,
+      })
+    }
+    conceptEdges.push(
+      {
+        id: 'edge:co-occurs:process:thread',
+        source: 'concept:process',
+        target: 'concept:thread',
+        kind: 'co_occurs',
+        weight: 3,
+      },
+      {
+        id: 'edge:co-occurs:scheduling:memory',
+        source: 'concept:scheduling',
+        target: 'concept:memory',
+        kind: 'co_occurs',
+        weight: 2,
+      },
+    )
+  }
+  return {
+    course_id: courseId,
+    tokenizer_version: 'jieba-v1',
+    active_document_count: 2,
+    included_document_count: 2,
+    source_chunk_count: 18,
+    node_limit: expanded ? 100 : 48,
+    edge_limit: expanded ? 300 : 120,
+    truncated: !expanded,
+    nodes: [
+      {
+        id: courseNodeId,
+        kind: 'course',
+        label: '操作系统',
+        document_id: null,
+        revision_id: null,
+        page_count: null,
+        frequency: null,
+        document_count: null,
+        occurrence_count: null,
+        occurrences: [],
+        occurrences_truncated: false,
+      },
+      {
+        id: documentNodeId,
+        kind: 'document',
+        label: '调度算法.md',
+        document_id: 'document-markdown-ready',
+        revision_id: 'revision-markdown-active',
+        page_count: 16,
+        frequency: null,
+        document_count: null,
+        occurrence_count: null,
+        occurrences: [],
+        occurrences_truncated: false,
+      },
+      ...conceptNodes,
+    ],
+    edges: [
+      {
+        id: 'edge:contains:document-markdown-ready',
+        source: courseNodeId,
+        target: documentNodeId,
+        kind: 'contains',
+        weight: 1,
+      },
+      ...conceptEdges,
+    ],
+  }
+}
+
+// Mirrors the real acceptance corpus scale (12 documents, 69 ranked concepts) so the
+// core-budget truncation and its expansion are covered without a live backend.
+function largeKnowledgeGraph(courseId: string, expanded: boolean) {
+  const documentCount = 12
+  const conceptCount = expanded ? 69 : 35
+  const documents = Array.from({ length: documentCount }, (_, index) => {
+    const ordinal = String(index + 1).padStart(2, '0')
+    return {
+      id: `document-scale-${ordinal}`,
+      label: `资料${ordinal}.md`,
+      revisionId: `revision-scale-${ordinal}`,
+    }
+  })
+  const concepts = Array.from({ length: conceptCount }, (_, index) => {
+    const ordinal = String(index + 1).padStart(2, '0')
+    const documentOrdinal = String((index % documentCount) + 1).padStart(2, '0')
+    return {
+      id: `concept:scale-${ordinal}`,
+      label: `概念${ordinal}`,
+      documentNodeId: `document-scale-${documentOrdinal}`,
+      frequency: 200 - index,
+    }
+  })
+  const coOccurrenceEdges = concepts.slice(1).flatMap((concept, index) => {
+    const previous = concepts[index]
+    return previous === undefined
+      ? []
+      : [
+          {
+            id: `edge:co-occurs:${previous.id}:${concept.id}`,
+            source: previous.id,
+            target: concept.id,
+            kind: 'co_occurs',
+            weight: 2,
+          },
+        ]
+  })
+  return {
+    course_id: courseId,
+    tokenizer_version: 'jieba-v1',
+    active_document_count: documentCount,
+    included_document_count: documentCount,
+    source_chunk_count: 48,
+    node_limit: expanded ? 100 : 48,
+    edge_limit: expanded ? 300 : 120,
+    truncated: !expanded,
+    nodes: [
+      {
+        id: `course:${courseId}`,
+        kind: 'course',
+        label: '操作系统',
+        document_id: null,
+        revision_id: null,
+        page_count: null,
+        frequency: null,
+        document_count: null,
+        occurrence_count: null,
+        occurrences: [],
+        occurrences_truncated: false,
+      },
+      ...documents.map((document) => ({
+        id: document.id,
+        kind: 'document',
+        label: document.label,
+        document_id: document.id,
+        revision_id: document.revisionId,
+        page_count: 12,
+        frequency: null,
+        document_count: null,
+        occurrence_count: null,
+        occurrences: [],
+        occurrences_truncated: false,
+      })),
+      ...concepts.map((concept) => ({
+        id: concept.id,
+        kind: 'concept',
+        label: concept.label,
+        document_id: null,
+        revision_id: null,
+        page_count: null,
+        frequency: concept.frequency,
+        document_count: 1,
+        occurrence_count: 1,
+        occurrences: [],
+        occurrences_truncated: false,
+      })),
+    ],
+    edges: [
+      ...documents.map((document) => ({
+        id: `edge:contains:${document.id}`,
+        source: `course:${courseId}`,
+        target: document.id,
+        kind: 'contains',
+        weight: 1,
+      })),
+      ...concepts.map((concept) => ({
+        id: `edge:mentions:${concept.id}`,
+        source: concept.documentNodeId,
+        target: concept.id,
+        kind: 'mentions',
+        weight: concept.frequency,
+      })),
+      ...coOccurrenceEdges,
+    ],
+  }
+}
+
 export interface MockApiOptions {
   accountCapacity?: number
   accountRole?: 'admin' | 'user'
   authenticated?: boolean
   includeNoteEligibilityDriftDocuments?: boolean
   invitationCapacityRaceOnce?: boolean
+  knowledgeGraphScale?: 'demo' | 'large'
+  emptyCourses?: boolean
   noteBatchPollsBeforeSuccess?: number
   practiceBatchPollsBeforeSuccess?: number
   practiceBatchPartialSuccess?: boolean
   learningQuestionStale?: boolean
+  onboarding?: boolean
   providerAvailable?: boolean
   seedCourseSelection?: boolean
 }
 
 export async function installMockApi(page: Page, options: MockApiOptions = {}) {
+  await page.addInitScript(() => {
+    const inject = () => {
+      if (!document.documentElement) return
+      const style = document.createElement('style')
+      style.textContent = '.theme-switcher{display:none!important}'
+      document.documentElement.append(style)
+    }
+    if (document.documentElement) inject()
+    else document.addEventListener('DOMContentLoaded', inject, { once: true })
+  })
+  if (options.onboarding !== true) {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'study-agent.onboarding.v1:account-e2e',
+        JSON.stringify({
+          version: 1,
+          completed: true,
+          step: 5,
+          updatedAt: '2026-11-15T00:00:00Z',
+        }),
+      )
+    })
+  }
   const accountRole = options.accountRole ?? 'user'
   let authenticated = options.authenticated ?? true
   const mockAccount = {
@@ -1299,7 +1589,9 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
     }
     if (method === 'GET' && path === '/courses') {
       return route.fulfill({
-        json: [{ id: courseId, title: '操作系统', lifecycle: 'active' }],
+        json: options.emptyCourses
+          ? []
+          : [{ id: courseId, title: '操作系统', lifecycle: 'active' }],
       })
     }
     if (method === 'GET' && path === '/capabilities') {
@@ -1917,108 +2209,188 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
         contentType: 'text/markdown',
       })
     }
-    if (method === 'GET' && path === `/courses/${courseId}/knowledge-graph`) {
+    if (method === 'POST' && path === `/courses/${courseId}/semantic-map/search`) {
+      const payload = request.postDataJSON() as { query?: unknown; document_id?: unknown }
+      const query = typeof payload.query === 'string' ? payload.query : ''
+      const documentId = typeof payload.document_id === 'string' ? payload.document_id : null
+      const matches =
+        query.includes('进程') &&
+        (documentId === null || documentId === 'document-markdown-ready')
+          ? [
+              {
+                chunk_id: 'chunk-process',
+                revision_id: 'revision-markdown-active',
+                document_id: 'document-markdown-ready',
+                document_name: '调度算法.md',
+                page_ordinal: 2,
+                chunk_ordinal: 2,
+                section_path: ['调度算法', '进程调度'],
+                x: -1.2,
+                y: 0.4,
+              },
+            ]
+          : []
+      return route.fulfill({
+        json: {
+          map_version_id: 'semantic-map-e2e',
+          matches,
+          total: matches.length,
+          truncated: false,
+        },
+      })
+    }
+    if (
+      method === 'GET' &&
+      /^\/courses\/[^/]+\/semantic-map\/query-overlays\/[^/]+$/.test(path)
+    ) {
+      const queryId = decodeURIComponent(path.split('/').at(-1) ?? '')
+      return route.fulfill({
+        json: {
+          query_id: queryId,
+          query_status: 'answered',
+          map_version_id: 'semantic-map-e2e',
+          rounds: [
+            {
+              index: 0,
+              candidate_count: 1,
+              eligible_count: 1,
+              active_index: true,
+              retrieval_trace_id: 'retrieval-e2e',
+            },
+          ],
+          candidates: [
+            {
+              chunk_id: 'chunk-process',
+              revision_id: 'revision-markdown-active',
+              document_id: 'document-markdown-ready',
+              document_name: '调度算法.md',
+              x: -1.2,
+              y: 0.4,
+              fusion_rank: 0,
+              round_indexes: [0],
+              anchor_source: false,
+              retrieval_source: true,
+              cited: true,
+            },
+          ],
+          missing_candidate_count: 0,
+          provenance_available: true,
+        },
+      })
+    }
+    if (method === 'GET' && path === `/courses/${courseId}/semantic-map`) {
       return route.fulfill({
         json: {
           course_id: courseId,
-          tokenizer_version: 'jieba-v1',
-          active_document_count: 2,
-          included_document_count: 2,
-          source_chunk_count: 18,
-          node_limit: 64,
-          edge_limit: 160,
-          truncated: false,
-          nodes: [
+          status: 'ready',
+          version_id: 'semantic-map-e2e',
+          source_fingerprint: 'd'.repeat(64),
+          point_count: 3,
+          bounds: { min_x: -1.2, max_x: 1.1, min_y: -0.8, max_y: 0.9 },
+          algorithm: 'umap',
+          algorithm_version: 'semantic-map-projection-v2',
+          parameters: { metric: 'cosine', n_neighbors: 2, min_dist: 0.1 },
+          random_seed: 42,
+          embedding_model_id: 'embedding-model-e2e',
+          embedding_provider: 'openai-compatible',
+          embedding_model: 'BAAI/bge-m3',
+          dimensions: 1024,
+          points: [
             {
-              id: `course:${courseId}`,
-              kind: 'course',
-              label: '操作系统',
-              document_id: null,
-              revision_id: null,
-              page_count: null,
-              frequency: null,
-              document_count: null,
-              occurrence_count: null,
-              occurrences: [],
-              occurrences_truncated: false,
-            },
-            {
-              id: 'document:document-markdown-ready',
-              kind: 'document',
-              label: '调度算法.md',
-              document_id: 'document-markdown-ready',
+              chunk_id: 'chunk-process',
               revision_id: 'revision-markdown-active',
-              page_count: 16,
-              frequency: null,
-              document_count: null,
-              occurrence_count: null,
-              occurrences: [],
-              occurrences_truncated: false,
+              document_id: 'document-markdown-ready',
+              document_name: '调度算法.md',
+              x: -1.2,
+              y: 0.4,
+              locator_kind: 'section',
+              page_ordinal: 2,
+              chunk_ordinal: 2,
+              section_path: ['调度算法', '进程调度'],
+              excerpt: '进程是资源分配的基本单位，线程是调度的基本单位。',
+              content_sha256: 'b'.repeat(64),
             },
             {
-              id: 'concept:process',
-              kind: 'concept',
-              label: '进程',
-              document_id: null,
-              revision_id: null,
-              page_count: null,
-              frequency: 9,
-              document_count: 1,
-              occurrence_count: 3,
-              occurrences: [
-                {
-                  document_id: 'document-markdown-ready',
-                  document_name: '调度算法.md',
-                  revision_id: 'revision-markdown-active',
-                  chunk_id: 'chunk-process',
-                  locator_kind: 'section',
-                  page_ordinal: 2,
-                  section_path: ['调度算法', '进程调度'],
-                  chunk_ordinal: 2,
-                  count: 3,
-                  excerpt: '进程是资源分配的基本单位，线程是调度的基本单位。',
-                },
-              ],
-              occurrences_truncated: false,
+              chunk_id: 'chunk-thread',
+              revision_id: 'revision-markdown-active',
+              document_id: 'document-markdown-ready',
+              document_name: '调度算法.md',
+              x: -0.7,
+              y: 0.9,
+              locator_kind: 'section',
+              page_ordinal: 3,
+              chunk_ordinal: 3,
+              section_path: ['调度算法', '线程调度'],
+              excerpt: '线程是处理器调度的基本单位。',
+              content_sha256: 'c'.repeat(64),
             },
             {
-              id: 'concept:scheduling',
-              kind: 'concept',
-              label: '调度',
-              document_id: null,
-              revision_id: null,
-              page_count: null,
-              frequency: 6,
-              document_count: 1,
-              occurrence_count: 2,
-              occurrences: [],
-              occurrences_truncated: false,
-            },
-          ],
-          edges: [
-            {
-              id: 'edge:contains:document-markdown-ready',
-              source: `course:${courseId}`,
-              target: 'document:document-markdown-ready',
-              kind: 'contains',
-              weight: 1,
-            },
-            {
-              id: 'edge:mentions:process',
-              source: 'document:document-markdown-ready',
-              target: 'concept:process',
-              kind: 'mentions',
-              weight: 9,
-            },
-            {
-              id: 'edge:co-occurs:process:scheduling',
-              source: 'concept:process',
-              target: 'concept:scheduling',
-              kind: 'co_occurs',
-              weight: 4,
+              chunk_id: 'chunk-memory',
+              revision_id: 'revision-active',
+              document_id: 'document-ready',
+              document_name: '进程与线程.pdf',
+              x: 1.1,
+              y: -0.8,
+              locator_kind: 'page',
+              page_ordinal: 8,
+              chunk_ordinal: 8,
+              section_path: ['内存管理'],
+              excerpt: '虚拟内存将逻辑地址空间与物理地址空间分离。',
+              content_sha256: 'e'.repeat(64),
             },
           ],
         },
+      })
+    }
+    if (
+      method === 'GET' &&
+      path.startsWith(`/courses/${courseId}/knowledge-dictionary/entries/`)
+    ) {
+      const conceptKey = decodeURIComponent(path.split('/entries/')[1]?.split('/')[0] ?? '')
+      if (path.endsWith('/versions')) {
+        return route.fulfill({ json: { concept_key: conceptKey, versions: [] } })
+      }
+      return route.fulfill({
+        status: 404,
+        json: problem(
+          404,
+          'KNOWLEDGE_DICTIONARY_ENTRY_NOT_GENERATED',
+          '词典条目尚未生成',
+        ),
+      })
+    }
+    if (method === 'GET' && path === `/courses/${courseId}/knowledge-dictionary/jobs/latest`) {
+      return route.fulfill({ json: null })
+    }
+    if (method === 'POST' && path === `/courses/${courseId}/knowledge-dictionary/jobs`) {
+      return route.fulfill({
+        status: 202,
+        json: {
+          id: 'knowledge-dictionary-job-e2e',
+          status: 'pending',
+          source_fingerprint: 'c'.repeat(64),
+          requested_count: 1,
+          completed_count: 0,
+          failed_count: 0,
+          attempt_count: 0,
+          failure_code: null,
+          runner_enabled: true,
+          created_at: '2026-11-15T00:00:00Z',
+          updated_at: '2026-11-15T00:00:00Z',
+          completed_at: null,
+        },
+      })
+    }
+    if (method === 'GET' && path === `/courses/${courseId}/knowledge-graph`) {
+      // The page asks for the core budget by default and for the API maximum once the
+      // reader expands the concept set.
+      const requestedNodeLimit = Number(url.searchParams.get('node_limit') ?? '48')
+      const expanded = requestedNodeLimit > 48
+      return route.fulfill({
+        json:
+          options.knowledgeGraphScale === 'large'
+            ? largeKnowledgeGraph(courseId, expanded)
+            : demoKnowledgeGraph(courseId, expanded),
       })
     }
     if (method === 'GET' && path === `/courses/${courseId}/lab/trace`) {

@@ -183,6 +183,24 @@ export type KnowledgeGraphEdge = Schema<'KnowledgeGraphEdgeResponse'>
 export type KnowledgeGraphEdgeKind = KnowledgeGraphEdge['kind']
 export type KnowledgeGraphResponse = Schema<'KnowledgeGraphResponse'>
 
+export type KnowledgeDictionaryEntry = Schema<'DictionaryEntryResponse'>
+export type KnowledgeDictionaryClaim = Schema<'DictionaryClaimResponse'>
+export type KnowledgeDictionaryEvidence = Schema<'DictionaryEvidenceResponse'>
+export type KnowledgeDictionaryJob = Schema<'DictionaryJobResponse'>
+export type KnowledgeDictionaryVersion = Schema<'DictionaryVersionResponse'>
+export type KnowledgeDictionaryVersionList = Schema<'DictionaryVersionListResponse'>
+
+export type SemanticMapBounds = Schema<'SemanticMapBoundsResponse'>
+export type SemanticMapBuild = Schema<'SemanticMapBuildResponse'>
+export type SemanticMapSearchRequest = Schema<'SemanticMapSearchRequest'>
+export type SemanticMapSearchResponse = Schema<'SemanticMapSearchResponse'>
+export type SemanticMapSearchMatch = Schema<'SemanticMapSearchMatchResponse'>
+export type SemanticMapPointDetail = Schema<'SemanticMapPointDetailResponse'>
+export type QueryOverlay = Schema<'QueryOverlayResponse'>
+export type QueryOverlayCandidate = Schema<'QueryOverlayCandidateResponse'>
+export type SemanticMapPoint = Schema<'SemanticMapPointResponse'>
+export type SemanticMapResponse = Schema<'SemanticMapResponse'>
+
 export interface EventEnvelope<T = Record<string, unknown>> {
   stream_version: '1'
   sequence: number

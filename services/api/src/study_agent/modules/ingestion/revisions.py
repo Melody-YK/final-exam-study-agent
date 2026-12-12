@@ -254,7 +254,7 @@ class RevisionService:
             total_page_count=len(bundle.pages),
             parser_profile=bundle.parser_profile,
             parser_schema_version=bundle.schema_version,
-            chunker_version="section-page-v1",
+            chunker_version="section-page-v2",
             quality_status=quality_status,
         )
         session.add(revision)

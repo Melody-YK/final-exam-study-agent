@@ -39,6 +39,7 @@ class KnowledgeGraphNodeResponse(BaseModel):
     occurrence_count: int | None = Field(default=None, ge=1)
     occurrences: list[KnowledgeGraphOccurrenceResponse] = Field(default_factory=list)
     occurrences_truncated: bool = False
+    search_aliases: list[str] = Field(default_factory=list)
 
 
 class KnowledgeGraphEdgeResponse(BaseModel):

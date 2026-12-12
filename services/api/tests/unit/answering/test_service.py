@@ -1,5 +1,6 @@
 import pytest
 
+from study_agent.modules.answering.computation import ComputationSandbox
 from study_agent.modules.answering.service import TrustedAnswerService
 from study_agent.modules.answering.types import AuthorizedEvidence
 from study_agent.providers.errors import ProviderError, ProviderErrorCode
@@ -181,9 +182,37 @@ async def test_provider_timeout_and_invalid_payload_are_normalized_without_answe
 
 
 @pytest.mark.asyncio
-async def test_invalid_citation_exhaustion_abstains_instead_of_using_external_knowledge() -> None:
+async def test_forged_citation_metadata_is_repaired_from_authorized_evidence() -> None:
+    """A forged chunk_id is server-owned data: the service assembles the real
+    metadata from the referenced authorized evidence, so the citation stays
+    bound to evidence the quote was verified against."""
     payload = _valid_payload()
     payload["citations"][0]["chunk_id"] = "forged"  # type: ignore[index]
+    provider = RecordingProvider(StructuredAnswerDraft(payload=payload, model="test-chat"))
+
+    result = await TrustedAnswerService(
+        lambda: provider,
+        max_validation_attempts=2,
+    ).answer(
+        query_id="query-5",
+        question="问题",
+        active_index=True,
+        candidates=(_candidate(),),
+        sources_are_current=_current,
+    )
+
+    assert result.answer is not None
+    assert result.answer.status is AnswerStatus.ANSWERED
+    assert result.answer.citations[0].chunk_id == "chunk-1"
+    assert result.answer.citations[0].document_name == "chapter.pdf"
+
+
+async def test_unknown_citation_id_exhaustion_abstains_instead_of_external() -> None:
+    """An unknown citation id cannot be repaired — exhaustion must abstain
+    rather than answer from external knowledge."""
+    payload = _valid_payload()
+    payload["citations"][0]["id"] = "evidence-unknown"  # type: ignore[index]
+    payload["claims"][0]["citation_ids"] = ["evidence-unknown"]  # type: ignore[index]
     provider = RecordingProvider(StructuredAnswerDraft(payload=payload, model="test-chat"))
 
     result = await TrustedAnswerService(
@@ -224,3 +253,129 @@ async def test_provider_factory_error_is_normalized() -> None:
 
     assert result.answer is None
     assert result.failure_code == "PROVIDER_NOT_CONFIGURED"
+
+
+def _answered_draft() -> StructuredAnswerDraft:
+    return StructuredAnswerDraft(payload=_valid_payload(), model="test-chat")
+
+
+class QueueProvider:
+    """Return a pre-planned draft per call so multi-round flows are testable."""
+
+    def __init__(self, outcomes: list[StructuredAnswerDraft]) -> None:
+        self.outcomes = list(outcomes)
+        self.requests: list[EvidencePrompt] = []
+
+    async def answer(self, request: EvidencePrompt) -> StructuredAnswerDraft:
+        self.requests.append(request)
+        return self.outcomes.pop(0)
+
+
+def _needs_computation(code: str) -> StructuredAnswerDraft:
+    return StructuredAnswerDraft(
+        payload={"kind": "needs_computation", "reason": "需要计算", "code": code},
+        model="test-chat",
+    )
+
+
+@pytest.mark.asyncio
+async def test_computation_result_is_fed_into_the_next_prompt(tmp_path) -> None:
+    stdout_value = "RECOMPUTED_VALUE_42"
+    provider = QueueProvider(
+        [
+            _needs_computation(f'print("{stdout_value}")'),
+            _answered_draft(),
+        ]
+    )
+    service = TrustedAnswerService(
+        lambda: provider,
+        computation=ComputationSandbox(work_root=tmp_path),
+    )
+
+    result = await service.answer(
+        query_id="query-7",
+        question="求最大文件大小",
+        active_index=True,
+        candidates=(_candidate(),),
+        sources_are_current=_current,
+    )
+
+    assert len(provider.requests) == 2
+    assert result.answer is not None
+    assert result.answer.status is AnswerStatus.ANSWERED
+    second_request = str(provider.requests[1].computation_results)
+    assert stdout_value in second_request
+
+
+@pytest.mark.asyncio
+async def test_computation_budget_exhaustion_converges_on_an_answer(tmp_path) -> None:
+    provider = QueueProvider(
+        [
+            _needs_computation("print(1)"),
+            _needs_computation("print(2)"),
+            _answered_draft(),
+        ]
+    )
+    service = TrustedAnswerService(
+        lambda: provider,
+        computation=ComputationSandbox(work_root=tmp_path),
+        max_computation_rounds=1,
+    )
+
+    result = await service.answer(
+        query_id="query-8",
+        question="求最大文件大小",
+        active_index=True,
+        candidates=(_candidate(),),
+        sources_are_current=_current,
+    )
+
+    assert len(provider.requests) == 3
+    exhausted_note = str(provider.requests[2].computation_results)
+    assert "budget exhausted" in exhausted_note
+    assert result.answer is not None
+    assert result.answer.status is AnswerStatus.ANSWERED
+
+
+@pytest.mark.asyncio
+async def test_sandbox_error_is_fed_back_for_a_repair_round(tmp_path) -> None:
+    provider = QueueProvider(
+        [
+            _needs_computation("print("),
+            _answered_draft(),
+        ]
+    )
+    service = TrustedAnswerService(
+        lambda: provider,
+        computation=ComputationSandbox(work_root=tmp_path),
+    )
+
+    result = await service.answer(
+        query_id="query-9",
+        question="求最大文件大小",
+        active_index=True,
+        candidates=(_candidate(),),
+        sources_are_current=_current,
+    )
+
+    assert len(provider.requests) == 2
+    assert "computation exited with code" in str(provider.requests[1].computation_results)
+    assert result.answer is not None
+
+
+@pytest.mark.asyncio
+async def test_needs_computation_without_a_sandbox_converges_immediately() -> None:
+    provider = QueueProvider([_needs_computation("print(1)"), _answered_draft()])
+    service = TrustedAnswerService(lambda: provider)
+
+    result = await service.answer(
+        query_id="query-10",
+        question="求最大文件大小",
+        active_index=True,
+        candidates=(_candidate(),),
+        sources_are_current=_current,
+    )
+
+    assert len(provider.requests) == 2
+    assert "computation budget exhausted" in str(provider.requests[1].computation_results)
+    assert result.answer is not None

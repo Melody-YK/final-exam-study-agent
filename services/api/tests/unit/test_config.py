@@ -16,6 +16,27 @@ def test_local_settings_bind_loopback_and_leave_providers_unconfigured() -> None
     assert settings.providers_configured is False
 
 
+def test_local_settings_allow_loopback_http_provider_endpoints() -> None:
+    settings = Settings(
+        _env_file=None,
+        app_mode=AppMode.LOCAL,
+        embedding_api_key=SecretStr("local-ollama"),
+        embedding_base_url="http://127.0.0.1:11434/v1",
+    )
+
+    assert settings.embedding_configured is True
+
+
+def test_local_settings_reject_non_loopback_http_provider_endpoints() -> None:
+    with pytest.raises(ValidationError, match="HTTPS"):
+        Settings(
+            _env_file=None,
+            app_mode=AppMode.LOCAL,
+            embedding_api_key=SecretStr("remote"),
+            embedding_base_url="http://embedding.example/v1",
+        )
+
+
 def test_production_settings_fail_closed_without_auth_and_secrets() -> None:
     with pytest.raises(ValidationError):
         Settings(_env_file=None, app_mode=AppMode.PRODUCTION)

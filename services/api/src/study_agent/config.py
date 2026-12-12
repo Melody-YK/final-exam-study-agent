@@ -157,6 +157,29 @@ class Settings(BaseSettings):
     partial_ready_enabled: bool = False
     demo_lab_enabled: bool = True
 
+    # Semantic map rebuilds only read already-stored embeddings, so they never
+    # need a provider. Enqueueing is cheap and always on; executing the rebuild
+    # is opt-in so ingestion transactions never pay for UMAP.
+    semantic_map_runner_enabled: bool = False
+    semantic_map_runner_poll_seconds: float = Field(default=2.0, gt=0, le=60)
+    semantic_map_runner_lease_seconds: int = Field(default=300, ge=5, le=3_600)
+    semantic_map_build_max_attempts: int = Field(default=3, ge=1, le=20)
+    semantic_map_build_retry_seconds: int = Field(default=30, ge=1, le=3_600)
+
+    # Dictionary enrichment is always user-triggered. Both the request boundary
+    # and the background worker are disabled by default so page reads never
+    # create paid model work.
+    knowledge_dictionary_generation_enabled: bool = False
+    knowledge_dictionary_runner_enabled: bool = False
+    knowledge_dictionary_runner_poll_seconds: float = Field(default=2.0, gt=0, le=60)
+    knowledge_dictionary_runner_lease_seconds: int = Field(default=300, ge=5, le=3_600)
+    knowledge_dictionary_build_max_attempts: int = Field(default=3, ge=1, le=20)
+    knowledge_dictionary_build_retry_seconds: int = Field(default=30, ge=1, le=3_600)
+    knowledge_dictionary_max_concepts_per_job: int = Field(default=100, ge=1, le=100)
+    knowledge_dictionary_max_evidence_chunks: int = Field(default=6, ge=1, le=12)
+    knowledge_dictionary_max_evidence_chars: int = Field(default=8_000, ge=1_000, le=32_000)
+    knowledge_dictionary_requests_per_minute: int = Field(default=6, ge=1, le=1_000)
+
     max_upload_bytes: int = Field(default=100 * 1024 * 1024, gt=0)
     max_pages: int = Field(default=2_000, gt=0)
     max_pixels: int = Field(default=100_000_000, gt=0)
@@ -331,7 +354,9 @@ class Settings(BaseSettings):
             (self.vision_api_key, self.vision_base_url),
         )
         if self.app_mode is not AppMode.TEST and any(
-            secret is not None and urlsplit(base_url).scheme != "https"
+            secret is not None
+            and urlsplit(base_url).scheme != "https"
+            and not _is_loopback_endpoint(base_url)
             for secret, base_url in secret_endpoints
         ):
             raise ValueError("configured provider credentials require HTTPS endpoints")
@@ -492,6 +517,18 @@ def normalize_host(value: str, *, allow_wildcard: bool = False) -> str:
         normalized = address.compressed
 
     return f"*.{normalized}" if wildcard else normalized
+
+
+def _is_loopback_endpoint(base_url: str) -> bool:
+    host = urlsplit(base_url).hostname
+    if host is None:
+        return False
+    if host.casefold() == "localhost":
+        return True
+    try:
+        return ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def _validate_production_worker_token(token: SecretStr) -> None:

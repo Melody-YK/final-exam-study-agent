@@ -14,6 +14,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.app.json --pretty false && tsc --noEmit -p tsconfig.node.json --pretty false"
   },
   "dependencies": {
+    "@deck.gl/core": "^9.4.0",
+    "@deck.gl/layers": "^9.4.0",
+    "@deck.gl/react": "^9.4.0",
     "@tanstack/react-query": "^5.90.5",
     "@xyflow/react": "^12.11.2",
     "lucide-react": "^0.545.0",

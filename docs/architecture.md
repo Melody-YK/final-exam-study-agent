@@ -31,6 +31,16 @@ Compose 只负责 PostgreSQL/pgvector；API、Runner、Worker 和 Web 在本地 
 
 默认 Worker 包含原生 PDF、Markdown 解析，并保留历史 PPTX 记录的解析兼容；新上传不接受 PPT/PPTX。Paddle 位于独立 profile，capability probe 不下载或初始化模型；操作员必须对每个后端显式 `warmup`，并在真实自制页通过严格 Adapter 后写入独立 readiness marker。缺少包、平台、cache 或 marker 时 fail closed。General OCR 成功不代表 PP-StructureV3、MinerU 或付费 OCR 可用。私有 OCR 输入只在本机授权 smoke 中处理，原文件不复制到仓库，聚合报告不保留原文或源路径。
 
+## 问答中的数值计算
+
+模型提交的计算文本只作为数据，由可信的 AST 数学解释器处理，不直接执行 Python。
+支持数值变量、算术和位运算、数值比较、`if`、有界 `range`/列表/元组上的 `for`、
+`print` 和明确允许的数学函数；`math` 函数与常量无需 import。导入、文件和网络操作、
+动态执行、反射、任意对象属性、函数/类定义及不支持的语法均拒绝。
+解释器以 `python -I -S` 在独立临时目录运行，并限制数值与容器大小、CPU、墙钟时间和输出。
+这些进程限制不提供操作系统沙箱；权限边界来自解释器不暴露宿主能力。
+计算结果只辅助答案生成，不能替代课程证据或绕过引用校验。
+
 ## 删除和授权
 
 所有业务查询由可信 Principal 加 course/document scope 构造。删除先逻辑失效并递增 epoch，随后清理对象、Revision、Chunk、Embedding、BM25、答案和笔记依赖。Citation 必须匹配本次授权 Evidence、活动 Revision、内容哈希和来源位置。

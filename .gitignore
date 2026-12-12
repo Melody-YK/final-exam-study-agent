@@ -36,3 +36,7 @@ output/
 *.pem
 *.key
 secrets/
+.zcode/
+.commandcode/
+# Machine-local handoff contains development login details.
+/docs/handoff.md

@@ -1,10 +1,11 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { studyApi } from '../api/client'
 import { availableCapabilities } from '../test/render'
 import { App } from './App'
+import { onboardingStorageKey } from './onboarding'
 
 describe('App', () => {
   it('creates a course and opens the API-driven study workspace', async () => {
@@ -31,9 +32,7 @@ describe('App', () => {
 
     render(<App />)
 
-    expect(
-      await screen.findByRole('heading', { name: '创建复习工作区' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '创建复习工作区' })).toBeInTheDocument()
     await user.type(screen.getByLabelText('课程名称'), '操作系统')
     await user.click(screen.getByRole('button', { name: '创建课程' }))
 
@@ -41,9 +40,24 @@ describe('App', () => {
     expect(screen.getByRole('navigation', { name: '学习视图' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: '移动学习视图' })).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: '概念地图' })).toHaveLength(2)
+    // Desktop sidebar gains the semantic map; the mobile bottom bar stays at five entries.
+    expect(screen.getByRole('navigation', { name: '学习视图' })).toHaveTextContent('语义地图')
+    expect(screen.getByRole('navigation', { name: '移动学习视图' })).not.toHaveTextContent('语义地图')
     expect(screen.queryByRole('link', { name: 'Lab' })).not.toBeInTheDocument()
     expect(localStorage.getItem('study-agent.course-id:account-1')).toBe('course-1')
     expect(studyApi.createCourse).toHaveBeenCalledWith('操作系统')
+
+    const firstRun = screen.getByRole('region', { name: '这个工作区不是聊天框' })
+    await user.click(within(firstRun).getByRole('button', { name: '跳过引导' }))
+    expect(screen.queryByRole('region', { name: '这个工作区不是聊天框' })).not.toBeInTheDocument()
+    expect(localStorage.getItem(onboardingStorageKey('account-1'))).toContain(
+      '"completed":true',
+    )
+
+    await user.click(screen.getByRole('button', { name: '使用指引' }))
+    expect(
+      await screen.findByRole('region', { name: '这个工作区不是聊天框' }),
+    ).toBeInTheDocument()
   })
 
   it('redirects an anonymous visitor to login', async () => {
@@ -53,6 +67,31 @@ describe('App', () => {
 
     expect(await screen.findByRole('heading', { name: '登录 Finals Desk' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '注册账号' })).toHaveAttribute('href', '/register')
+  })
+
+  it('falls back to the library when the workspace path matches nothing', async () => {
+    window.history.pushState({}, '', '/**')
+    vi.spyOn(studyApi, 'currentUser').mockResolvedValue({
+      id: 'account-1',
+      email: 'student@example.com',
+      display_name: '复习同学',
+      role: 'user',
+    })
+    vi.spyOn(studyApi, 'getCourse').mockResolvedValue({
+      id: 'course-1',
+      title: '操作系统',
+      lifecycle: 'active',
+    })
+    vi.spyOn(studyApi, 'capabilities').mockResolvedValue(availableCapabilities)
+    vi.spyOn(studyApi, 'listDocuments').mockResolvedValue([])
+    vi.spyOn(studyApi, 'subscribe').mockReturnValue(vi.fn())
+    localStorage.setItem('study-agent.course-id:account-1', 'course-1')
+
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: '课程资料' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/')
+    window.history.pushState({}, '', '/')
   })
 
   it('logs in and opens the course setup for a new user', async () => {
@@ -285,9 +324,7 @@ describe('App', () => {
 
     render(<App />)
 
-    expect(
-      await screen.findByRole('heading', { name: '创建复习工作区' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '创建复习工作区' })).toBeInTheDocument()
     expect(getCourse).not.toHaveBeenCalled()
   })
 

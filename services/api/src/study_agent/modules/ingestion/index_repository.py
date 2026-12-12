@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from study_agent.infrastructure.db.models import (
     ChunkEmbeddingModel,
     DocumentModel,
+    EmbeddingCacheModel,
     EmbeddingModelModel,
     IndexJobModel,
     LexicalManifestModel,
@@ -218,6 +219,69 @@ class PostgresIndexRepository:
                 IndexChunk(id=row.id, text=row.text, content_sha256=row.content_sha256)
                 for row in rows
             ]
+
+    async def cached_vectors(
+        self,
+        model: EmbeddingModelIdentity,
+        chunks: Sequence[IndexChunk],
+    ) -> tuple[dict[str, list[float]], list[IndexChunk]]:
+        """Split chunks into content-cache hits and chunks that need embedding."""
+        hashes = {chunk.content_sha256 for chunk in chunks}
+        if not hashes:
+            return {}, []
+        async with self._database.worker_session(self._runner_id) as session:
+            rows = (
+                await session.execute(
+                    select(
+                        EmbeddingCacheModel.content_sha256,
+                        EmbeddingCacheModel.embedding,
+                    ).where(
+                        EmbeddingCacheModel.embedding_model_id == model.id,
+                        EmbeddingCacheModel.content_sha256.in_(hashes),
+                    )
+                )
+            ).all()
+        by_hash = {content_sha256: list(embedding) for content_sha256, embedding in rows}
+        hits: dict[str, list[float]] = {}
+        missing: list[IndexChunk] = []
+        missing_hashes: set[str] = set()
+        for chunk in chunks:
+            vector = by_hash.get(chunk.content_sha256)
+            if vector is not None:
+                # Map every chunk whose content is cached — duplicate content
+                # hashes within a revision all resolve to the same vector.
+                hits[chunk.id] = vector
+            elif chunk.content_sha256 not in missing_hashes:
+                missing_hashes.add(chunk.content_sha256)
+                missing.append(chunk)
+        return hits, missing
+
+    async def save_embedding_cache(
+        self,
+        model: EmbeddingModelIdentity,
+        chunks: Sequence[IndexChunk],
+        vectors: Sequence[Sequence[float]],
+    ) -> None:
+        """Persist freshly embedded vectors into the global content cache."""
+        if len(chunks) != len(vectors):
+            raise ValueError("chunk and embedding counts differ")
+        saved_hashes: set[str] = set()
+        async with self._database.worker_session(self._runner_id) as session:
+            for chunk, vector in zip(chunks, vectors, strict=True):
+                if chunk.content_sha256 in saved_hashes:
+                    continue
+                saved_hashes.add(chunk.content_sha256)
+                await session.execute(
+                    insert(EmbeddingCacheModel)
+                    .values(
+                        id=new_id(),
+                        embedding_model_id=model.id,
+                        content_sha256=chunk.content_sha256,
+                        dimensions=model.dimensions,
+                        embedding=list(vector),
+                    )
+                    .on_conflict_do_nothing(constraint="uq_embedding_cache_model_content")
+                )
 
     async def replace_embeddings(
         self,

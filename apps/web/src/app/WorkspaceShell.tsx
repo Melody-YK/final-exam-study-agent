@@ -1,7 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, CloudOff, LogOut, ShieldCheck, UserRound, Wifi } from 'lucide-react'
+import {
+  ChevronDown,
+  CircleHelp,
+  CloudOff,
+  LogOut,
+  ShieldCheck,
+  UserRound,
+  Wifi,
+} from 'lucide-react'
 import { useState } from 'react'
-import { Link, Routes, Route, useLocation, useNavigate } from 'react-router'
+import { Link, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router'
 
 import { studyApi } from '../api/client'
 import { IconButton } from '../components/ui/IconButton'
@@ -9,8 +17,11 @@ import { KnowledgeGraphPage } from '../features/knowledge-graph/KnowledgeGraphPa
 import { LibraryPage } from '../features/library/LibraryPage'
 import { NotesPage } from '../features/notes/NotesPage'
 import { QAPage } from '../features/qa/QAPage'
+import { SemanticMapPage } from '../features/semantic-map/SemanticMapPage'
 import { MobileNav } from './MobileNav'
+import { OnboardingGuide } from './OnboardingGuide'
 import { useAuth } from './auth'
+import { useOnboardingGuide } from './useOnboardingGuide'
 import { WorkspaceContext } from './WorkspaceContext'
 import { WorkspaceNavigation } from './navigation'
 
@@ -25,6 +36,7 @@ export function WorkspaceShell({ courseId, onLeaveCourse }: WorkspaceShellProps)
   const navigate = useNavigate()
   const [immersiveNotes, setImmersiveNotes] = useState(false)
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  const onboarding = useOnboardingGuide(user?.id)
   const courseQuery = useQuery({
     queryKey: ['course', courseId],
     queryFn: () => studyApi.getCourse(courseId),
@@ -84,6 +96,9 @@ export function WorkspaceShell({ courseId, onLeaveCourse }: WorkspaceShellProps)
               <UserRound aria-hidden="true" size={15} />
               {user?.display_name}
             </span>
+            <IconButton label="使用指引" onClick={onboarding.openGuide} size="small">
+              <CircleHelp aria-hidden="true" size={17} />
+            </IconButton>
             {user?.role === 'admin' ? (
               <Link
                 className="topbar-admin-link"
@@ -135,12 +150,37 @@ export function WorkspaceShell({ courseId, onLeaveCourse }: WorkspaceShellProps)
                 <Route element={<QAPage />} path="/qa" />
                 <Route element={<NotesPage />} path="/notes" />
                 <Route element={<KnowledgeGraphPage />} path="/graph" />
+                <Route element={<SemanticMapPage />} path="/semantic-map" />
+                {/* The practice view is portalled into #workspace-content by
+                    navigation.tsx, so it only needs a match here to keep the
+                    catch-all below from bouncing it back to the library. */}
+                <Route element={null} path="/learning" />
+                {/* Any other path would otherwise render an empty workspace
+                    with no way back. */}
+                <Route element={<Navigate replace to="/" />} path="*" />
               </Routes>
             )}
           </main>
         </div>
         <MobileNav />
       </div>
+      {showImmersiveNotes ? null : (
+        <OnboardingGuide
+          minimized={onboarding.minimized}
+          onClose={onboarding.closeGuide}
+          onExpand={onboarding.expand}
+          onFinish={onboarding.finishGuide}
+          onMinimize={onboarding.minimize}
+          onNavigate={(step) => {
+            if (location.pathname === step.route || confirmDiscardChanges()) navigate(step.route)
+          }}
+          onNext={onboarding.nextStep}
+          onPrevious={onboarding.previousStep}
+          onSelectStep={onboarding.goToStep}
+          open={onboarding.open}
+          stepIndex={onboarding.stepIndex}
+        />
+      )}
     </WorkspaceContext.Provider>
   )
 }

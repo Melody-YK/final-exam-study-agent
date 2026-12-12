@@ -19,6 +19,7 @@ def build_evidence_prompt(
     conversation_summary: str | None = None,
     learner_memories: tuple[LearnerMemoryContext, ...] = (),
     standalone_question: str | None = None,
+    computation_results: tuple[dict[str, str], ...] = (),
 ) -> EvidencePrompt:
     normalized_question = question.strip()
     if not normalized_question:
@@ -29,7 +30,9 @@ def build_evidence_prompt(
     passages = tuple(
         Passage(
             id=item.evidence.id,
-            text=item.evidence.text,
+            # Parent retrieval: ground on the full page section when available;
+            # the chunk identity/locator/bounding boxes stay chunk-scoped.
+            text=item.parent_text or item.evidence.text,
             metadata={
                 "trust_boundary": "untrusted_evidence",
                 "course_id": item.evidence.course_id,
@@ -53,6 +56,7 @@ def build_evidence_prompt(
         conversation_context=conversation_context,
         conversation_summary=conversation_summary,
         learner_memories=learner_memories,
+        computation_results=computation_results,
         standalone_question=(
             standalone_question.strip()
             if standalone_question is not None

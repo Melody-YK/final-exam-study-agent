@@ -188,7 +188,7 @@
   .document-table tr {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 7px;
+    border-radius: var(--radius-lg);
     margin-bottom: 10px;
     overflow: hidden;
     padding: 8px 10px;
@@ -262,7 +262,7 @@
   .modal {
     border-bottom: 0;
     border-left: 0;
-    border-radius: 8px 8px 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     border-right: 0;
     max-height: 92vh;
     width: 100%;
@@ -283,7 +283,7 @@
 
   .note-tree {
     border: 1px solid var(--border);
-    border-radius: 7px;
+    border-radius: var(--radius-lg);
     flex: 0 0 auto;
     height: min(190px, 26vh);
     max-height: 190px;
@@ -297,7 +297,7 @@
 
   .note-workspace__editor {
     border: 1px solid var(--border);
-    border-radius: 7px;
+    border-radius: var(--radius-lg);
     flex: 1 1 0;
     margin-top: 10px;
     min-height: 0;
@@ -370,7 +370,7 @@
 
   .note-sources {
     border: 1px solid var(--border);
-    border-radius: 7px;
+    border-radius: var(--radius-lg);
     margin-top: 10px;
     max-height: none;
   }

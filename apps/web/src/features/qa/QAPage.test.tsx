@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, studyApi } from '../../api/client'
 import type {
+  CitationSource,
   ConversationRecord,
   LearnerMemoryRecord,
   QuerySnapshot,
@@ -29,11 +30,7 @@ async function submitQuestion(question = '什么是进程？') {
   return { input, submit, user }
 }
 
-function conversation(
-  id: string,
-  title: string,
-  overrides: Partial<ConversationRecord> = {},
-): ConversationRecord {
+function conversation(id: string, title: string, overrides: Partial<ConversationRecord> = {}): ConversationRecord {
   return {
     id,
     course_id: 'course-1',
@@ -136,9 +133,7 @@ describe('QAPage', () => {
   beforeEach(() => {
     vi.spyOn(studyApi, 'listConversations').mockResolvedValue([])
     vi.spyOn(studyApi, 'listConversationQueries').mockResolvedValue([])
-    vi.spyOn(studyApi, 'createConversation').mockResolvedValue(
-      conversation('conversation-1', '新会话'),
-    )
+    vi.spyOn(studyApi, 'createConversation').mockResolvedValue(conversation('conversation-1', '新会话'))
   })
 
   it('consumes a concept suggestion once as an unsent draft in a fresh conversation', async () => {
@@ -156,9 +151,7 @@ describe('QAPage', () => {
     })
 
     expect(screen.getByLabelText('课程问题')).toHaveValue(suggestedQuestion)
-    expect(await screen.findByRole('button', { name: /已有会话/ })).not.toHaveAttribute(
-      'aria-current',
-    )
+    expect(await screen.findByRole('button', { name: /已有会话/ })).not.toHaveAttribute('aria-current')
     expect(screen.getByText('输入第一个问题开始会话')).toBeInTheDocument()
     expect(studyApi.listConversationQueries).not.toHaveBeenCalled()
     expect(createQuery).not.toHaveBeenCalled()
@@ -172,10 +165,18 @@ describe('QAPage', () => {
     expect(createQuery).not.toHaveBeenCalled()
   })
 
+  it('offers a semantic map deep link for finished turns', async () => {
+    vi.mocked(studyApi.listConversations).mockResolvedValue([conversation('conversation-1', '新会话')])
+    vi.mocked(studyApi.listConversationQueries).mockResolvedValue([answeredSnapshot()])
+    renderInWorkspace(<QAPage />)
+
+    const link = await screen.findByRole('link', { name: /在语义地图中查看/ })
+    expect(link).toHaveAttribute('href', '/semantic-map?query=query-1')
+  })
+
   it('submits validated graph anchors with the concept draft after route state is cleared', async () => {
     const createQuery = vi.spyOn(studyApi, 'createQuery').mockResolvedValue(answeredSnapshot())
-    const suggestedQuestion =
-      '根据当前课程资料，概括“进程”在课程内容中的含义，并说明它与直接关联概念的联系。'
+    const suggestedQuestion = '根据当前课程资料，概括“进程”在课程内容中的含义，并说明它与直接关联概念的联系。'
     const conceptContext = {
       label: '进程',
       anchors: [
@@ -196,19 +197,13 @@ describe('QAPage', () => {
     await waitFor(() => expect(screen.getByTestId('qa-route-state')).toHaveTextContent('null'))
     await user.click(screen.getByRole('button', { name: '提交问题' }))
 
-    expect(createQuery).toHaveBeenCalledWith(
-      'course-1',
-      suggestedQuestion,
-      undefined,
-      conceptContext,
-    )
+    expect(createQuery).toHaveBeenCalledWith('course-1', suggestedQuestion, undefined, conceptContext)
   })
 
   it('drops graph anchors when the edited question no longer names the concept', async () => {
     const createQuery = vi.spyOn(studyApi, 'createQuery').mockResolvedValue(answeredSnapshot())
     const { user } = renderWithRouteState({
-      suggestedQuestion:
-        '根据当前课程资料，概括“进程”在课程内容中的含义，并说明它与直接关联概念的联系。',
+      suggestedQuestion: '根据当前课程资料，概括“进程”在课程内容中的含义，并说明它与直接关联概念的联系。',
       startNewConversation: true,
       conceptContext: {
         label: '进程',
@@ -263,9 +258,7 @@ describe('QAPage', () => {
     let pushEvent: () => void = () => undefined
     const close = vi.fn()
     vi.spyOn(studyApi, 'createQuery').mockResolvedValue(pending)
-    vi.spyOn(studyApi, 'getQuery')
-      .mockResolvedValueOnce(pending)
-      .mockResolvedValueOnce(answeredSnapshot())
+    vi.spyOn(studyApi, 'getQuery').mockResolvedValueOnce(pending).mockResolvedValueOnce(answeredSnapshot())
     vi.spyOn(studyApi, 'subscribe').mockImplementation((_path, onEvent) => {
       pushEvent = () =>
         onEvent({
@@ -356,20 +349,8 @@ describe('QAPage', () => {
       latest_question: '最新问题',
       updated_at: '2026-07-19T04:00:00Z',
     })
-    const older = historySnapshot(
-      'query-older',
-      migrated.id,
-      '旧问题',
-      '旧回答',
-      '2026-07-18T04:00:00Z',
-    )
-    const latest = historySnapshot(
-      'query-latest',
-      migrated.id,
-      '最新问题',
-      '最新回答',
-      '2026-07-19T04:00:00Z',
-    )
+    const older = historySnapshot('query-older', migrated.id, '旧问题', '旧回答', '2026-07-18T04:00:00Z')
+    const latest = historySnapshot('query-latest', migrated.id, '最新问题', '最新回答', '2026-07-19T04:00:00Z')
     vi.mocked(studyApi.listConversations).mockResolvedValue([migrated])
     vi.mocked(studyApi.listConversationQueries).mockResolvedValue([latest, older])
 
@@ -425,9 +406,7 @@ describe('QAPage', () => {
         answer: null,
       }),
     )
-    expect(
-      queryClient.getQueryData<QuerySnapshot[]>(['conversation-queries', migrated.id]),
-    ).toEqual([
+    expect(queryClient.getQueryData<QuerySnapshot[]>(['conversation-queries', migrated.id])).toEqual([
       expect.objectContaining({
         id: cachedAnswer.id,
         status: 'invalidated',
@@ -470,10 +449,7 @@ describe('QAPage', () => {
 
     expect(await screen.findByText('临界区是访问临界资源的代码。')).toBeInTheDocument()
     expect(screen.queryByText('进程是程序的一次执行。')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /同步机制复习/ })).toHaveAttribute(
-      'aria-current',
-      'true',
-    )
+    expect(screen.getByRole('button', { name: /同步机制复习/ })).toHaveAttribute('aria-current', 'true')
   })
 
   it('waits for selected conversation history before enabling submission', async () => {
@@ -501,9 +477,7 @@ describe('QAPage', () => {
     await waitFor(() => expect(submit).toBeEnabled())
     await user.click(submit)
 
-    await waitFor(() =>
-      expect(createQuery).toHaveBeenCalledWith('course-1', '继续解释', existing.id),
-    )
+    await waitFor(() => expect(createQuery).toHaveBeenCalledWith('course-1', '继续解释', existing.id))
   })
 
   it('locks conversation navigation while a query is pending', async () => {
@@ -536,12 +510,120 @@ describe('QAPage', () => {
     expect(studyApi.createConversation).not.toHaveBeenCalled()
     expect(createQuery).toHaveBeenCalledWith('course-1', '继续解释', latest.id)
 
-    await act(async () =>
-      pendingQuery.resolve(answeredSnapshot({ conversation_id: latest.id, question: '继续解释' })),
-    )
+    await act(async () => pendingQuery.resolve(answeredSnapshot({ conversation_id: latest.id, question: '继续解释' })))
     await waitFor(() => expect(newConversation).toBeEnabled())
     expect(latestButton).toBeEnabled()
     expect(olderButton).toBeEnabled()
+  })
+
+  it('preserves a new draft typed while the previous question is being submitted', async () => {
+    const pendingQuery = deferred<QuerySnapshot>()
+    const createQuery = vi.spyOn(studyApi, 'createQuery')
+      .mockReturnValueOnce(pendingQuery.promise)
+      .mockResolvedValue(answeredSnapshot({ id: 'query-2', question: '下一条问题' }))
+    renderInWorkspace(<QAPage />)
+    await screen.findByText('暂无会话，直接提问即可开始')
+    const { user, input } = await submitQuestion('原始问题')
+
+    await user.clear(input)
+    await user.type(input, '下一条问题')
+    await act(async () => pendingQuery.resolve(answeredSnapshot({ question: '原始问题' })))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: '提交问题' })).toBeEnabled())
+    expect(input).toHaveValue('下一条问题')
+    await user.click(screen.getByRole('button', { name: '提交问题' }))
+    expect(createQuery).toHaveBeenLastCalledWith('course-1', '下一条问题', 'conversation-1')
+  })
+
+  it.each([false, true])('clears only the submitted draft and its concept anchors (edited=%s)', async (edited) => {
+    const pendingQuery = deferred<QuerySnapshot>()
+    const createQuery = vi.spyOn(studyApi, 'createQuery')
+      .mockReturnValueOnce(pendingQuery.promise)
+      .mockResolvedValue(answeredSnapshot({ id: 'query-2', question: '进程的下一条问题' }))
+    const conceptContext = {
+      label: '进程',
+      anchors: [{ document_id: 'document-1', revision_id: 'revision-1', chunk_id: 'chunk-1' }],
+    }
+    const { user } = renderWithRouteState({
+      suggestedQuestion: '  请解释进程  ', startNewConversation: true, conceptContext,
+    })
+    await screen.findByText('暂无会话，直接提问即可开始')
+    const input = screen.getByLabelText('课程问题')
+    await user.click(screen.getByRole('button', { name: '提交问题' }))
+    if (edited) fireEvent.change(input, { target: { value: '进程的下一条问题' } })
+
+    await act(async () => pendingQuery.resolve(answeredSnapshot({ question: '请解释进程' })))
+    await waitFor(() => expect(screen.getByRole('button', { name: '新建会话' })).toBeEnabled())
+
+    expect(input).toHaveValue(edited ? '进程的下一条问题' : '')
+    if (!edited) fireEvent.change(input, { target: { value: '进程的下一条问题' } })
+    await user.click(screen.getByRole('button', { name: '提交问题' }))
+    if (edited) {
+      expect(createQuery).toHaveBeenLastCalledWith('course-1', '进程的下一条问题', 'conversation-1', conceptContext)
+    } else {
+      expect(createQuery).toHaveBeenLastCalledWith('course-1', '进程的下一条问题', 'conversation-1')
+    }
+  })
+
+  it('ignores a citation response after switching conversations, even after switching back', async () => {
+    const pendingSource = deferred<CitationSource>()
+    vi.mocked(studyApi.listConversations).mockResolvedValue([
+      conversation('conversation-1', '当前会话'),
+      conversation('conversation-2', '其他会话', { updated_at: '2026-07-18T04:00:00Z' }),
+    ])
+    vi.mocked(studyApi.listConversationQueries).mockImplementation(async (id) =>
+      id === 'conversation-1' ? [answeredSnapshot()] : [],
+    )
+    vi.spyOn(studyApi, 'getCitation').mockReturnValue(pendingSource.promise)
+    const { user } = renderInWorkspace(<QAPage />)
+    await user.click(await screen.findByRole('button', { name: /chapter-1\.png/ }))
+    await user.click(screen.getByRole('button', { name: /其他会话/ }))
+    await user.click(screen.getByRole('button', { name: /当前会话/ }))
+
+    await act(async () => pendingSource.resolve(citationSource()))
+
+    expect(screen.queryByRole('dialog', { name: '来源' })).not.toBeInTheDocument()
+  })
+
+  it('invalidates a citation as soon as a new conversation is requested', async () => {
+    const pendingSource = deferred<CitationSource>()
+    const pendingConversation = deferred<ConversationRecord>()
+    vi.mocked(studyApi.listConversations).mockResolvedValue([conversation('conversation-1', '当前会话')])
+    vi.mocked(studyApi.listConversationQueries).mockResolvedValue([answeredSnapshot()])
+    vi.mocked(studyApi.createConversation).mockReturnValue(pendingConversation.promise)
+    vi.spyOn(studyApi, 'getCitation').mockReturnValue(pendingSource.promise)
+    const { user } = renderInWorkspace(<QAPage />)
+    await user.click(await screen.findByRole('button', { name: /chapter-1\.png/ }))
+    await user.click(screen.getByRole('button', { name: '新建会话' }))
+
+    await act(async () => pendingSource.resolve(citationSource()))
+
+    expect(screen.queryByRole('dialog', { name: '来源' })).not.toBeInTheDocument()
+    await act(async () => pendingConversation.resolve(conversation('conversation-2', '新会话')))
+  })
+
+  it.each([false, true])('ignores an older citation after the latest response (closed=%s)', async (closed) => {
+    const olderSource = deferred<CitationSource>()
+    const latestSource = deferred<CitationSource>()
+    vi.mocked(studyApi.listConversations).mockResolvedValue([conversation('conversation-1', '当前会话')])
+    vi.mocked(studyApi.listConversationQueries).mockResolvedValue([answeredSnapshot()])
+    vi.spyOn(studyApi, 'getCitation')
+      .mockReturnValueOnce(olderSource.promise)
+      .mockReturnValueOnce(latestSource.promise)
+    const { user } = renderInWorkspace(<QAPage />)
+    const citation = await screen.findByRole('button', { name: /chapter-1\.png/ })
+    await user.click(citation)
+    await user.click(citation)
+    await act(async () => latestSource.resolve(citationSource({ quote: '最新选择的原文' })))
+    const dialog = await screen.findByRole('dialog', { name: '来源' })
+    expect(dialog).toHaveTextContent('最新选择的原文')
+    if (closed) await user.click(within(dialog).getByRole('button', { name: '关闭' }))
+
+    await act(async () => olderSource.resolve(citationSource({ quote: '已经过时的原文' })))
+
+    if (closed) expect(screen.queryByRole('dialog', { name: '来源' })).not.toBeInTheDocument()
+    else expect(screen.getByRole('dialog', { name: '来源' })).toHaveTextContent('最新选择的原文')
+    expect(screen.queryByText('已经过时的原文')).not.toBeInTheDocument()
   })
 
   it('creates and selects a new conversation, then sends into it', async () => {
@@ -574,11 +656,7 @@ describe('QAPage', () => {
     await user.click(screen.getByRole('button', { name: '提交问题' }))
 
     expect(await screen.findByText('这是新会话中的回答。')).toBeInTheDocument()
-    expect(studyApi.createQuery).toHaveBeenCalledWith(
-      'course-1',
-      '继续解释',
-      createdConversation.id,
-    )
+    expect(studyApi.createQuery).toHaveBeenCalledWith('course-1', '继续解释', createdConversation.id)
   })
 
   it('lets the query API create the first conversation atomically and caches the returned thread', async () => {
@@ -594,10 +672,7 @@ describe('QAPage', () => {
     expect(studyApi.createConversation).not.toHaveBeenCalled()
     expect(studyApi.createQuery).toHaveBeenCalledWith('course-1', '什么是进程？')
     expect(await screen.findByText('进程是资源分配的基本单位。')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /什么是进程？/ })).toHaveAttribute(
-      'aria-current',
-      'true',
-    )
+    expect(screen.getByRole('button', { name: /什么是进程？/ })).toHaveAttribute('aria-current', 'true')
     expect(queryClient.getQueryData<ConversationRecord[]>(['conversations', 'course-1'])).toEqual([
       expect.objectContaining({
         id: 'conversation-from-query',
@@ -706,9 +781,7 @@ describe('QAPage', () => {
         message: '课程资料未覆盖该问题。',
       },
     }
-    vi.spyOn(studyApi, 'createQuery').mockResolvedValue(
-      answeredSnapshot({ status: 'abstained', answer }),
-    )
+    vi.spyOn(studyApi, 'createQuery').mockResolvedValue(answeredSnapshot({ status: 'abstained', answer }))
     renderInWorkspace(<QAPage />)
 
     await submitQuestion('课外问题')
@@ -755,9 +828,7 @@ describe('QAPage', () => {
         message: '这个问题涉及课程中的具体事实，但没有找到可验证来源。',
       },
     }
-    vi.spyOn(studyApi, 'createQuery').mockResolvedValue(
-      answeredSnapshot({ status: 'abstained', answer }),
-    )
+    vi.spyOn(studyApi, 'createQuery').mockResolvedValue(answeredSnapshot({ status: 'abstained', answer }))
     renderInWorkspace(<QAPage />)
 
     await submitQuestion('老师要求掌握哪些章节？')

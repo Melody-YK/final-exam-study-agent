@@ -208,6 +208,130 @@ async def test_knowledge_graph_is_traceable_bounded_and_deterministic(
 
 
 @pytest.mark.integration
+async def test_knowledge_graph_reserves_edge_budget_for_co_occurrences(
+    test_database_url: str,
+) -> None:
+    await upgrade_database(test_database_url)
+    database = Database(test_database_url)
+    principal = Principal(
+        subject="knowledge-graph-budget-owner",
+        authentication_method=AuthenticationMethod.LOCAL,
+    )
+    course_id, _ = await _seed_graph_sources(database, principal)
+    service = KnowledgeGraphService(
+        database,
+        ChineseTokenizer(course_terms=("进程", "调度")),
+    )
+    try:
+        # Six structured edges (2 contains + 2 primary + 2 secondary) fill this budget,
+        # which used to leave the co-occurrence layer empty.
+        tight = await service.get_course_graph(
+            principal,
+            course_id,
+            node_limit=10,
+            edge_limit=6,
+        )
+        tight_concepts = [
+            node for node in tight.nodes if node.kind is KnowledgeGraphNodeKind.CONCEPT
+        ]
+        tight_mentions = [
+            edge for edge in tight.edges if edge.kind is KnowledgeGraphEdgeKind.MENTIONS
+        ]
+        tight_contains = [
+            edge for edge in tight.edges if edge.kind is KnowledgeGraphEdgeKind.CONTAINS
+        ]
+        tight_co_occurrences = [
+            edge for edge in tight.edges if edge.kind is KnowledgeGraphEdgeKind.CO_OCCURS
+        ]
+        assert len(tight_concepts) == 2
+        assert len(tight_contains) == 2
+        assert {edge.target for edge in tight_mentions} == {node.id for node in tight_concepts}
+        assert [edge.weight for edge in tight_co_occurrences] == [3]
+        assert len(tight.edges) <= 6
+        assert tight.truncated is True
+
+        # The graph page reads a concept's primary document from its first mention edge.
+        full = await service.get_course_graph(
+            principal,
+            course_id,
+            node_limit=10,
+            edge_limit=20,
+        )
+        first_mention_weight: dict[str, int] = {}
+        mention_weights: dict[str, list[int]] = {}
+        for edge in full.edges:
+            if edge.kind is not KnowledgeGraphEdgeKind.MENTIONS:
+                continue
+            first_mention_weight.setdefault(edge.target, edge.weight)
+            mention_weights.setdefault(edge.target, []).append(edge.weight)
+        assert mention_weights
+        for target, weights in mention_weights.items():
+            assert first_mention_weight[target] == max(weights)
+    finally:
+        await database.dispose()
+
+
+@pytest.mark.integration
+async def test_knowledge_graph_keeps_co_occurrences_on_a_multi_document_corpus(
+    test_database_url: str,
+) -> None:
+    await upgrade_database(test_database_url)
+    database = Database(test_database_url)
+    principal = Principal(
+        subject="knowledge-graph-corpus-owner",
+        authentication_method=AuthenticationMethod.LOCAL,
+    )
+    course = await CourseRepository(database).create(principal, "操作系统")
+    # Mirrors a real course corpus: many documents sharing a small vocabulary, so the
+    # mention layer alone would consume the whole edge budget.
+    vocabulary = ("缓存", "中断", "文件", "设备", "死锁", "信号", "管道", "页表", "屏障", "镜像")
+    async with database.session(principal) as session:
+        for index in range(17):
+            await seed_document_revision(
+                session,
+                user_id=course.user_id,
+                course_id=course.id,
+                text_chunks=(
+                    f"进程 调度 内存 {vocabulary[index % len(vocabulary)]}",
+                    f"进程 线程 {vocabulary[(index + 5) % len(vocabulary)]}",
+                ),
+                active=True,
+                preview=False,
+            )
+
+    service = KnowledgeGraphService(database, ChineseTokenizer(course_terms=("进程", "调度")))
+    try:
+        graph = await service.get_course_graph(
+            principal,
+            course.id,
+            node_limit=48,
+            edge_limit=120,
+        )
+        concept_nodes = [
+            node for node in graph.nodes if node.kind is KnowledgeGraphNodeKind.CONCEPT
+        ]
+        co_occurrence_edges = [
+            edge for edge in graph.edges if edge.kind is KnowledgeGraphEdgeKind.CO_OCCURS
+        ]
+        mention_edges = [
+            edge for edge in graph.edges if edge.kind is KnowledgeGraphEdgeKind.MENTIONS
+        ]
+        contains_edges = [
+            edge for edge in graph.edges if edge.kind is KnowledgeGraphEdgeKind.CONTAINS
+        ]
+
+        assert len(graph.edges) <= 120
+        assert len(contains_edges) == 17
+        assert co_occurrence_edges, "the co-occurrence layer must survive a 17-document corpus"
+        assert len(co_occurrence_edges) >= 20
+        assert len(concept_nodes) >= 8
+        # Every selected concept keeps a mention edge, which the graph page needs for grouping.
+        assert {edge.target for edge in mention_edges} >= {node.id for node in concept_nodes}
+    finally:
+        await database.dispose()
+
+
+@pytest.mark.integration
 async def test_knowledge_graph_ignores_html_structure_noise_in_source_chunks(
     test_database_url: str,
 ) -> None:
@@ -249,6 +373,83 @@ async def test_knowledge_graph_ignores_html_structure_noise_in_source_chunks(
             if node.kind is KnowledgeGraphNodeKind.CONCEPT
             for occurrence in node.occurrences
         )
+    finally:
+        await database.dispose()
+
+
+@pytest.mark.integration
+async def test_knowledge_graph_keeps_text_after_unclosed_ignored_tag(
+    test_database_url: str,
+) -> None:
+    await upgrade_database(test_database_url)
+    database = Database(test_database_url)
+    principal = Principal(
+        subject="knowledge-graph-unclosed-tag-owner",
+        authentication_method=AuthenticationMethod.LOCAL,
+    )
+    course = await CourseRepository(database).create(principal, "机器学习")
+    async with database.session(principal) as session:
+        await seed_document_revision(
+            session,
+            user_id=course.user_id,
+            course_id=course.id,
+            text_chunks=("<script>var noise = 1;<p>neural cache neural cache overview",),
+            active=True,
+            preview=False,
+        )
+
+    service = KnowledgeGraphService(database, ChineseTokenizer(course_terms=()))
+    try:
+        graph = await service.get_course_graph(
+            principal,
+            course.id,
+            node_limit=10,
+            edge_limit=20,
+        )
+        labels = {node.label for node in graph.nodes if node.kind is KnowledgeGraphNodeKind.CONCEPT}
+        assert {"neural", "cache"}.issubset(labels)
+    finally:
+        await database.dispose()
+
+
+@pytest.mark.integration
+async def test_knowledge_graph_strips_inline_markup_and_keeps_words_apart(
+    test_database_url: str,
+) -> None:
+    await upgrade_database(test_database_url)
+    database = Database(test_database_url)
+    principal = Principal(
+        subject="knowledge-graph-inline-markup-owner",
+        authentication_method=AuthenticationMethod.LOCAL,
+    )
+    course = await CourseRepository(database).create(principal, "认知科学")
+    async with database.session(principal) as session:
+        await seed_document_revision(
+            session,
+            user_id=course.user_id,
+            course_id=course.id,
+            text_chunks=(
+                "<b>motion</b><em>sickness</em> <i>and</i> <sup>acute</sup>"
+                " <font color=red>relief</font> "
+                "<b>motion</b><em>sickness</em> <i>and</i> <sup>acute</sup>"
+                " <font color=red>relief</font>",
+            ),
+            active=True,
+            preview=False,
+        )
+
+    service = KnowledgeGraphService(database, ChineseTokenizer(course_terms=()))
+    try:
+        graph = await service.get_course_graph(
+            principal,
+            course.id,
+            node_limit=10,
+            edge_limit=20,
+        )
+        labels = {node.label for node in graph.nodes if node.kind is KnowledgeGraphNodeKind.CONCEPT}
+        assert {"motion", "sickness", "acute", "relief"}.issubset(labels)
+        assert "motionsickness" not in labels
+        assert not labels.intersection({"b", "em", "i", "sup", "font", "color", "red"})
     finally:
         await database.dispose()
 
@@ -309,5 +510,51 @@ async def test_knowledge_graph_route_hides_another_principals_course(
             hidden = await client.get(f"/api/v1/courses/{course_id}/knowledge-graph")
         assert hidden.status_code == 404
         assert hidden.json()["code"] == "RESOURCE_NOT_FOUND"
+    finally:
+        await database.dispose()
+
+
+@pytest.mark.integration
+async def test_graph_splits_only_evidenced_senses_and_keeps_search_aliases(
+    test_database_url: str,
+) -> None:
+    await upgrade_database(test_database_url)
+    database = Database(test_database_url)
+    principal = Principal(subject="sense-owner", authentication_method=AuthenticationMethod.LOCAL)
+    course = await CourseRepository(database).create(principal, "课程")
+    try:
+        async with database.session(principal) as session:
+            await seed_document_revision(
+                session,
+                user_id=course.user_id,
+                course_id=course.id,
+                text_chunks=(
+                    "多流水线调度比较发射次序与完成次序。",
+                    "非线性流水线的调度需要确定禁止启动距离。",
+                    "本章介绍互连网络。互联网络连接各结点。",
+                    "调度 调度 网络 网络 本章 本章 相关概念",
+                    *(f"练习 {i}: 计算流水线的运行时间。" for i in range(14)),
+                    "流水线的设计原则是划分功能段并重叠处理连续任务。",
+                ),
+                active=True,
+                preview=False,
+            )
+        service = KnowledgeGraphService(database, ChineseTokenizer(("互联网络", "多流水线调度")))
+        graph = await service.get_course_graph(principal, course.id, node_limit=100, edge_limit=300)
+        by_name = {node.label: node for node in graph.nodes}
+        issue = by_name["指令发射与完成调度"]
+        launch = by_name["非线性流水线任务启动调度"]
+        assert issue.id != launch.id
+        assert "调度" in issue.search_aliases and "调度" in launch.search_aliases
+        assert {o.chunk_id for o in issue.occurrences}.isdisjoint(
+            o.chunk_id for o in launch.occurrences
+        )
+        assert issue.occurrence_count == launch.occurrence_count == 1
+        pipeline = by_name["流水线"]
+        assert pipeline.occurrences_truncated
+        assert "设计原则" in pipeline.occurrences[0].excerpt
+        assert by_name["互连网络"].frequency == 2
+        assert "互联网络" in by_name["互连网络"].search_aliases
+        assert {"本章", "网络", "调度", "指令数据相关"}.isdisjoint(by_name)
     finally:
         await database.dispose()

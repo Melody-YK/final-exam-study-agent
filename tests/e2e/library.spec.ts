@@ -24,6 +24,10 @@ test('library exposes user-facing states and no-provider boundary', async ({ pag
     'href',
     '/graph',
   )
+  await expect(studyActions.getByRole('link', { name: '查看语义地图' })).toHaveAttribute(
+    'href',
+    '/semantic-map',
+  )
   await expect(studyActions.getByRole('link', { name: '生成复习笔记' })).toHaveAttribute(
     'href',
     '/notes',

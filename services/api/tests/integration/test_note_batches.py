@@ -22,7 +22,11 @@ from services.api.tests.integration.retrieval_helpers import seed_document_revis
 from study_agent.config import AppMode, Settings
 from study_agent.identity.principal import AuthenticationMethod, Principal
 from study_agent.infrastructure.db.migrations import upgrade_database
-from study_agent.infrastructure.db.models import DocumentModel, NoteContentVersionModel
+from study_agent.infrastructure.db.models import (
+    DocumentModel,
+    NoteContentVersionModel,
+    NoteGenerationOutputModel,
+)
 from study_agent.infrastructure.db.session import Database
 from study_agent.main import create_app
 from study_agent.modules.courses.repository import CourseRepository
@@ -518,6 +522,11 @@ async def test_note_batch_regeneration_missing_version_snapshot(
             assert note_id
 
         async with database.session(principal) as session:
+            await session.execute(
+                delete(NoteGenerationOutputModel).where(
+                    NoteGenerationOutputModel.note_id == note_id
+                )
+            )
             await session.execute(
                 delete(NoteContentVersionModel).where(NoteContentVersionModel.note_id == note_id)
             )

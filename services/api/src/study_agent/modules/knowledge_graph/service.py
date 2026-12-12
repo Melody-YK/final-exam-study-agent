@@ -24,6 +24,13 @@ from study_agent.infrastructure.db.models import (
 )
 from study_agent.infrastructure.db.session import Database
 from study_agent.modules.auth.service import AccountIdentity, AccountRole, AccountStatus
+from study_agent.modules.knowledge_graph.terminology import (
+    TERMS,
+    add_term_mentions,
+    architecture_vocabulary,
+    evidence_priority,
+    is_discourse,
+)
 from study_agent.modules.retrieval.tokenizer import ChineseTokenizer
 
 MAX_GRAPH_NODES = 100
@@ -32,6 +39,7 @@ MAX_DOCUMENT_NODES = 24
 MAX_SOURCE_CHUNKS = 4_000
 MAX_OCCURRENCES_PER_CONCEPT = 12
 MIN_CONCEPT_FREQUENCY = 2
+CO_OCCURRENCE_EDGE_DIVISOR = 3
 _ADMIN_KNOWLEDGE_GRAPH_ACTOR = "admin-knowledge-graph"
 
 _STOP_WORDS = frozenset(
@@ -117,15 +125,157 @@ _STOP_WORDS = frozenset(
     }
 )
 
+_HTML_TAG_NAMES = frozenset(
+    {
+        "a",
+        "abbr",
+        "acronym",
+        "address",
+        "applet",
+        "area",
+        "article",
+        "aside",
+        "audio",
+        "b",
+        "base",
+        "basefont",
+        "bdi",
+        "bdo",
+        "big",
+        "blockquote",
+        "body",
+        "br",
+        "button",
+        "canvas",
+        "caption",
+        "center",
+        "cite",
+        "code",
+        "col",
+        "colgroup",
+        "data",
+        "datalist",
+        "dd",
+        "del",
+        "details",
+        "dfn",
+        "dialog",
+        "dir",
+        "div",
+        "dl",
+        "dt",
+        "em",
+        "embed",
+        "fieldset",
+        "figcaption",
+        "figure",
+        "font",
+        "footer",
+        "form",
+        "frame",
+        "frameset",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "head",
+        "header",
+        "hgroup",
+        "hr",
+        "html",
+        "i",
+        "iframe",
+        "image",
+        "img",
+        "input",
+        "ins",
+        "kbd",
+        "label",
+        "legend",
+        "li",
+        "link",
+        "main",
+        "map",
+        "mark",
+        "marquee",
+        "math",
+        "menu",
+        "meta",
+        "meter",
+        "nav",
+        "nobr",
+        "noscript",
+        "object",
+        "ol",
+        "optgroup",
+        "option",
+        "output",
+        "p",
+        "param",
+        "picture",
+        "pre",
+        "progress",
+        "q",
+        "rp",
+        "rt",
+        "ruby",
+        "s",
+        "samp",
+        "script",
+        "search",
+        "section",
+        "select",
+        "slot",
+        "small",
+        "source",
+        "span",
+        "strike",
+        "strong",
+        "style",
+        "sub",
+        "summary",
+        "sup",
+        "svg",
+        "table",
+        "tbody",
+        "td",
+        "template",
+        "textarea",
+        "tfoot",
+        "th",
+        "thead",
+        "time",
+        "title",
+        "tr",
+        "track",
+        "tt",
+        "u",
+        "ul",
+        "var",
+        "video",
+        "wbr",
+    }
+)
+# Gate on known tag names only: prose like "x<n" must not be treated as markup,
+# while common inline tags (b, i, sup, font, ...) must not slip through.
 _GRAPH_MARKUP = re.compile(
-    r"</?(?:a|article|br|caption|code|div|em|h[1-6]|img|li|math|ol|p|pre|script|section|span|strong|style|svg|table|tbody|td|template|tfoot|th|thead|tr|ul)\b[^>]*>",
+    r"<(?:/?(?:" + "|".join(sorted(_HTML_TAG_NAMES)) + r")\b)",
     re.IGNORECASE,
 )
 _GRAPH_LINE_BREAK_TAGS = frozenset(
     {"article", "br", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "p", "section", "tr"}
 )
-_GRAPH_CELL_TAGS = frozenset({"td", "th"})
 _GRAPH_IGNORED_TAGS = frozenset({"script", "style", "template"})
+_GRAPH_IGNORED_BLOCK = re.compile(
+    r"<(?:script|style|template)\b[^>]*>.*?</(?:script|style|template)\s*>",
+    re.IGNORECASE | re.DOTALL,
+)
+_GRAPH_FALLBACK_TAG = re.compile(
+    r"</?[a-zA-Z][^>]*>|<!--.*?-->|<!\[CDATA\[.*?\]\]>|<![^>]*>",
+    re.IGNORECASE | re.DOTALL,
+)
 
 
 class _GraphTextParser(HTMLParser):
@@ -134,36 +284,40 @@ class _GraphTextParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
-        self._ignored_depth = 0
+        self.ignored_depth = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         del attrs
         normalized = tag.casefold()
         if normalized in _GRAPH_IGNORED_TAGS:
-            self._ignored_depth += 1
+            self.ignored_depth += 1
             return
-        if self._ignored_depth > 0:
-            return
-        if normalized in _GRAPH_LINE_BREAK_TAGS:
-            self.parts.append("\n")
-        elif normalized in _GRAPH_CELL_TAGS:
-            self.parts.append(" ")
+        self._emit_separator(normalized)
 
     def handle_endtag(self, tag: str) -> None:
         normalized = tag.casefold()
         if normalized in _GRAPH_IGNORED_TAGS:
-            self._ignored_depth = max(0, self._ignored_depth - 1)
+            self.ignored_depth = max(0, self.ignored_depth - 1)
             return
-        if self._ignored_depth > 0:
-            return
-        if normalized in _GRAPH_LINE_BREAK_TAGS:
-            self.parts.append("\n")
-        elif normalized in _GRAPH_CELL_TAGS:
-            self.parts.append(" ")
+        self._emit_separator(normalized)
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        # Self-closing tags yield one separator, not the start+end pair, and a
+        # self-closed script/style/template has no body to ignore.
+        del attrs
+        self._emit_separator(tag.casefold())
 
     def handle_data(self, data: str) -> None:
-        if self._ignored_depth == 0:
+        if self.ignored_depth == 0:
             self.parts.append(data)
+
+    def _emit_separator(self, normalized_tag: str) -> None:
+        if self.ignored_depth > 0:
+            return
+        if normalized_tag in _GRAPH_LINE_BREAK_TAGS:
+            self.parts.append("\n")
+        else:
+            self.parts.append(" ")
 
 
 def _visible_graph_text(text: str) -> str:
@@ -174,6 +328,11 @@ def _visible_graph_text(text: str) -> str:
     parser = _GraphTextParser()
     parser.feed(text)
     parser.close()
+    if parser.ignored_depth:
+        # An unclosed script/style/template makes streaming parsing treat the
+        # rest of the chunk as ignored content. Fall back to a regex strip so
+        # the stray body text is kept instead of silently dropped.
+        return _GRAPH_FALLBACK_TAG.sub(" ", _GRAPH_IGNORED_BLOCK.sub(" ", text))
     return "".join(parser.parts)
 
 
@@ -224,6 +383,7 @@ class KnowledgeGraphNode:
     occurrence_count: int | None = None
     occurrences: tuple[KnowledgeGraphOccurrence, ...] = ()
     occurrences_truncated: bool = False
+    search_aliases: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -441,21 +601,35 @@ class KnowledgeGraphService:
         occurrences: dict[str, list[KnowledgeGraphOccurrence]] = defaultdict(list)
         chunk_concepts: dict[str, set[str]] = {}
 
-        for chunk in chunks:
+        visible_texts = [_visible_graph_text(chunk.text) for chunk in chunks]
+        architecture = architecture_vocabulary(visible_texts)
+        vocabulary = TERMS if architecture else {}
+        evidence_scores: dict[tuple[str, str], int] = {}
+        for chunk, source_text in zip(chunks, visible_texts, strict=True):
             document = document_by_revision.get(chunk.revision_id)
             if document is None:
                 continue
-            source_text = _visible_graph_text(chunk.text)
             concept_counts = Counter(
                 token
                 for token in self._tokenizer.tokenize(source_text)
                 if _is_concept(token, self._tokenizer.course_terms)
             )
+            if architecture:
+                add_term_mentions(source_text, concept_counts)
+            heading = chunk.section_path[-1] if chunk.section_path else ""
             chunk_concepts[chunk.id] = set(concept_counts)
             for concept, count in sorted(concept_counts.items()):
                 frequency[concept] += count
                 document_frequency[concept].add(document.id)
                 document_concept_counts[(document.id, concept)] += count
+                anchor = concept
+                if concept in vocabulary:
+                    match = vocabulary[concept].mentions.search(source_text)
+                    if match:
+                        anchor = match.group()
+                    evidence_scores[concept, chunk.id] = evidence_priority(
+                        concept, heading, source_text
+                    )
                 occurrences[concept].append(
                     KnowledgeGraphOccurrence(
                         document_id=document.id,
@@ -467,13 +641,24 @@ class KnowledgeGraphService:
                         section_path=tuple(chunk.section_path),
                         chunk_ordinal=chunk.ordinal,
                         count=count,
-                        excerpt=_excerpt(source_text, concept),
+                        excerpt=_excerpt(source_text, anchor),
                     )
                 )
 
+        fragments = {
+            fragment.casefold()
+            for key, term in vocabulary.items()
+            if frequency[key] >= MIN_CONCEPT_FREQUENCY
+            for fragment in (term.label, *term.aliases, *term.fragments)
+            if fragment.casefold() != key
+        }
         ranked_concepts = sorted(
-            (concept for concept, count in frequency.items() if count >= MIN_CONCEPT_FREQUENCY),
-            key=lambda concept: (-frequency[concept], concept),
+            (
+                concept
+                for concept, count in frequency.items()
+                if count >= MIN_CONCEPT_FREQUENCY and concept not in fragments
+            ),
+            key=lambda concept: (concept not in vocabulary, -frequency[concept], concept),
         )
         available_edge_slots = max(0, edge_limit - len(documents))
         concept_limit = min(
@@ -482,10 +667,12 @@ class KnowledgeGraphService:
         )
         selected_concepts = tuple(ranked_concepts[:concept_limit])
         concept_rank = {concept: rank for rank, concept in enumerate(selected_concepts)}
-        concept_ids = {
-            concept: f"concept:{hashlib.sha256(concept.encode('utf-8')).hexdigest()}"
-            for concept in selected_concepts
-        }
+        concept_ids = {}
+        for concept in selected_concepts:
+            term = vocabulary.get(concept)
+            # Renamings keep their dictionary history. Each split sense has its own key.
+            identity = term.legacy_key if term and term.legacy_key else concept
+            concept_ids[concept] = f"concept:{hashlib.sha256(identity.encode('utf-8')).hexdigest()}"
 
         nodes: list[KnowledgeGraphNode] = [
             KnowledgeGraphNode(
@@ -510,6 +697,7 @@ class KnowledgeGraphService:
             concept_occurrences = occurrences[concept]
             concept_occurrences.sort(
                 key=lambda item: (
+                    -evidence_scores.get((concept, item.chunk_id), 0),
                     document_rank[item.document_id],
                     item.page_ordinal,
                     item.chunk_ordinal,
@@ -522,7 +710,8 @@ class KnowledgeGraphService:
                 KnowledgeGraphNode(
                     id=concept_ids[concept],
                     kind=KnowledgeGraphNodeKind.CONCEPT,
-                    label=concept,
+                    label=vocabulary[concept].label if concept in vocabulary else concept,
+                    search_aliases=vocabulary[concept].aliases if concept in vocabulary else (),
                     frequency=frequency[concept],
                     document_count=len(document_frequency[concept]),
                     occurrence_count=len(concept_occurrences),
@@ -602,16 +791,25 @@ class KnowledgeGraphService:
                 ),
             )
         ]
-        candidate_edges = (
-            contains_edges + primary_mentions + secondary_mentions + co_occurrence_edges
+        contains_and_primary = contains_edges + primary_mentions
+        # The mention layer grows with concepts x documents and would consume the whole
+        # budget, leaving the co-occurrence layer empty on any real multi-document course.
+        co_occurrence_reserve = min(
+            edge_limit // CO_OCCURRENCE_EDGE_DIVISOR,
+            max(0, edge_limit - len(contains_and_primary)),
         )
-        edges = tuple(candidate_edges[:edge_limit])
+        all_structured_edges = contains_and_primary + secondary_mentions
+        structured_edges = all_structured_edges[: edge_limit - co_occurrence_reserve]
+        remaining_slots = max(0, edge_limit - len(structured_edges))
+        selected_co_occurrence_edges = co_occurrence_edges[:remaining_slots]
+        edges = tuple(structured_edges + selected_co_occurrence_edges)
         truncated = any(
             (
                 active_document_count > len(documents),
                 source_chunks_truncated,
                 len(ranked_concepts) > len(selected_concepts),
-                len(candidate_edges) > len(edges),
+                len(all_structured_edges) > len(structured_edges),
+                len(co_occurrence_edges) > len(selected_co_occurrence_edges),
                 occurrence_truncated,
             )
         )
@@ -630,7 +828,13 @@ class KnowledgeGraphService:
 
 
 def _is_concept(token: str, course_terms: tuple[str, ...]) -> bool:
-    if token in _STOP_WORDS or not token or len(token) > 64 or token.isnumeric():
+    if (
+        token in _STOP_WORDS
+        or is_discourse(token)
+        or not token
+        or len(token) > 64
+        or token.isnumeric()
+    ):
         return False
     if token in course_terms:
         return True
@@ -645,7 +849,7 @@ def _excerpt(text: str, concept: str, limit: int = 180) -> str:
     normalized = " ".join(text.split())
     if len(normalized) <= limit:
         return normalized
-    index = normalized.lower().find(concept)
+    index = normalized.lower().find(concept.lower())
     if index < 0:
         return f"{normalized[: limit - 1]}…"
     start = max(0, index - limit // 3)
@@ -671,6 +875,7 @@ def _validate_limits(node_limit: int, edge_limit: int) -> None:
 
 
 __all__ = [
+    "CO_OCCURRENCE_EDGE_DIVISOR",
     "MAX_GRAPH_EDGES",
     "MAX_GRAPH_NODES",
     "KnowledgeGraph",

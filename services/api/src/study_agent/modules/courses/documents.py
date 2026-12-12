@@ -34,6 +34,7 @@ from study_agent.modules.courses.upload_validation import (
 from study_agent.modules.idempotency import IdempotencyService
 from study_agent.modules.jobs.clock import SystemClock
 from study_agent.modules.jobs.service import cancel_document_jobs, enqueue_parse_job
+from study_agent.modules.semantic_map.jobs import register_source_change
 from study_agent.providers.protocols import Clock, ObjectMetadata, ObjectScope, UploadTarget
 from study_agent.storage.local import StorageUploadTooLarge
 
@@ -589,12 +590,25 @@ class DocumentService:
             if row is None:
                 raise self._not_found("资料不存在")
             document, course, _, stored_object = row
+            was_active_semantic_source = (
+                document.active_revision_id is not None
+                and document.corpus_role == "corpus"
+                and document.review_status == "approved"
+            )
             document.deleted_at = now
             document.status = "deleting"
             document.deletion_epoch += 1
             document.preview_revision_id = None
             document.active_revision_id = None
             stored_object.deleted_at = now
+            if was_active_semantic_source:
+                # Logical deletion removes an active semantic source immediately,
+                # before physical cleanup, so maps fail closed from this commit on.
+                await register_source_change(
+                    session,
+                    user_id=course.user_id,
+                    course_id=course.id,
+                )
             await cancel_document_jobs(
                 session,
                 document,

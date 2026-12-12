@@ -1313,7 +1313,9 @@ async def test_learning_unit_evidence_preserves_parsed_text_and_versions_user_su
                 )
             )
         assert [version.status for version in versions] == ["superseded", "active"]
-        assert all(version.source_content_sha256 == parsed[0].content_sha256 for version in versions)
+        assert all(
+            version.source_content_sha256 == parsed[0].content_sha256 for version in versions
+        )
         assert second.supplement_id == versions[-1].id
 
         await service.revoke_learning_unit_evidence_supplement(

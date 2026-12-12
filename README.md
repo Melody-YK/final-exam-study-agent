@@ -4,6 +4,8 @@
 
 ## 当前状态
 
+两台电脑接力开发时，请先读 [Mac 与 RTX 4060 的 Codex 交接文档](docs/dual-machine-handoff.md)。其中记录了同步分支、已暂停的任务、硬件检查和联调验收步骤。
+
 仓库已具备本地课程上传、原生解析、版本化索引、混合检索、证据约束问答、拒答、引用和笔记的可测试实现。当前交付边界是“本地代码与自动化可验证”，不是生产就绪声明；生产认证、部署、容量、回滚和观测仍不在本仓库的已验证范围内。
 
 ## 本地要求
@@ -61,6 +63,8 @@ CHECK_ALL_QUICK=1 ./scripts/check_all.sh
 - [第三方与 fixture 许可](THIRD_PARTY_NOTICES.md)
 - [PDF 解析链配置](docs/parsing.md)
 - [对话、追问与学习记忆](docs/conversations.md)
+- [笔记模板与学科通用复习方法](docs/note-styles.md)
+- [第一次使用引导](docs/onboarding.md)
 
 ## 数据与凭据边界
 

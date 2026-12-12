@@ -194,6 +194,21 @@ async def test_concept_anchors_are_prioritized_deduplicated_and_fill_candidate_l
     assert result.candidates[1].score == 1.0
     assert result.retrieval_trace_id == "trace-1"
     assert result.active_lexical_index_id == "manifest-1"
+    assert result.anchor_candidate_keys == frozenset(
+        {
+            ("document-anchor-only", "revision-anchor-only", "anchor-only"),
+            ("document-shared", "revision-shared", "shared"),
+        }
+    )
+    assert result.retrieval_candidate_keys == frozenset(
+        {
+            ("document-shared", "revision-shared", "shared"),
+            *(
+                (f"document-hybrid-{index}", f"revision-hybrid-{index}", f"hybrid-{index}")
+                for index in range(1, 7)
+            ),
+        }
+    )
     assert hybrid.limits == [8]
     anchor_evidence.assert_awaited_once_with(
         principal,

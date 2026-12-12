@@ -1,18 +1,24 @@
 import { createPortal } from 'react-dom'
-import { BookOpen, FileSearch, GraduationCap, Library, MessageSquareText, Network } from 'lucide-react'
+import { BookOpen, FileSearch, GraduationCap, Library, Map as MapIcon, MessageSquareText, Network } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 import { NavLink, useLocation } from 'react-router'
 
 import { useWorkspace } from './WorkspaceContext'
 import { LearningPage } from '../features/learning/LearningPage'
 
-const destinations = [
-  { to: '/', label: '资料', icon: Library, end: true },
-  { to: '/qa', label: '问答', icon: MessageSquareText, end: false },
-  { to: '/notes', label: '笔记', icon: BookOpen, end: false },
-  { to: '/learning', label: '练习', icon: GraduationCap, end: false },
-  { to: '/graph', label: '概念地图', icon: Network, end: false },
+const desktopDestinations = [
+  { to: '/', label: '资料', icon: Library, end: true, onboardingTarget: 'library' },
+  { to: '/qa', label: '问答', icon: MessageSquareText, end: false, onboardingTarget: 'qa' },
+  { to: '/notes', label: '笔记', icon: BookOpen, end: false, onboardingTarget: 'notes' },
+  { to: '/learning', label: '练习', icon: GraduationCap, end: false, onboardingTarget: 'learning' },
+  { to: '/graph', label: '概念地图', icon: Network, end: false, onboardingTarget: 'graph' },
+  { to: '/semantic-map', label: '语义地图', icon: MapIcon, end: false },
 ] as const
+
+// The mobile bottom bar stays at five destinations; the semantic map lives in
+// the Library's study actions there, so the bar is shared with desktop minus
+// the sixth entry.
+const mobileDestinations = desktopDestinations.filter(({ to }) => to !== '/semantic-map')
 
 interface WorkspaceNavigationProps {
   mobile?: boolean
@@ -38,20 +44,21 @@ function LearningPagePortal() {
 export function WorkspaceNavigation({ mobile = false }: WorkspaceNavigationProps) {
   const location = useLocation()
   const { hasUnsavedChanges } = useWorkspace()
+  const destinations = mobile ? mobileDestinations : desktopDestinations
 
   return (
-    <nav
-      aria-label={mobile ? '移动学习视图' : '学习视图'}
-      className={mobile ? 'mobile-nav' : 'workspace-nav'}
-    >
+    <nav aria-label={mobile ? '移动学习视图' : '学习视图'} className={mobile ? 'mobile-nav' : 'workspace-nav'}>
       {!mobile ? (
         <div className="workspace-nav__label">
           <FileSearch aria-hidden="true" size={15} />
           <span>学习工作区</span>
         </div>
       ) : null}
-      {destinations.map(({ to, label, icon: Icon, end }) => (
+      {destinations.map(({ to, label, icon: Icon, end, ...destination }) => (
         <NavLink
+          data-onboarding-target={
+            'onboardingTarget' in destination ? destination.onboardingTarget : undefined
+          }
           end={end}
           key={to}
           onClick={(event) => {

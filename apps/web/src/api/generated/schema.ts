@@ -365,6 +365,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{course_id}/knowledge-dictionary/entries/{concept_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dictionary Entry */
+        get: operations["get_dictionary_entry_api_v1_courses__course_id__knowledge_dictionary_entries__concept_key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/knowledge-dictionary/entries/{concept_key}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Dictionary Versions */
+        get: operations["list_dictionary_versions_api_v1_courses__course_id__knowledge_dictionary_entries__concept_key__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/knowledge-dictionary/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Dictionary Job */
+        post: operations["create_dictionary_job_api_v1_courses__course_id__knowledge_dictionary_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/knowledge-dictionary/jobs/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Latest Dictionary Job */
+        get: operations["get_latest_dictionary_job_api_v1_courses__course_id__knowledge_dictionary_jobs_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/knowledge-dictionary/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dictionary Job */
+        get: operations["get_dictionary_job_api_v1_courses__course_id__knowledge_dictionary_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{course_id}/knowledge-graph": {
         parameters: {
             query?: never;
@@ -685,6 +770,103 @@ export interface paths {
         get: operations["get_review_queue_api_v1_courses__course_id__review_queue_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/semantic-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Course Semantic Map */
+        get: operations["get_course_semantic_map_api_v1_courses__course_id__semantic_map_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/semantic-map/points/{revision_id}/{chunk_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Course Semantic Map Point
+         * @description Authorized point detail; the point must belong to the current active source.
+         */
+        get: operations["get_course_semantic_map_point_api_v1_courses__course_id__semantic_map_points__revision_id___chunk_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/semantic-map/query-overlays/{query_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Course Semantic Map Query Overlay
+         * @description Read-only retrieval overlay: final fused candidates plus cited evidence.
+         */
+        get: operations["get_course_semantic_map_query_overlay_api_v1_courses__course_id__semantic_map_query_overlays__query_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/semantic-map/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Course Semantic Map Rebuild
+         * @description Idempotently enqueue a rebuild for the course's current source generation.
+         */
+        post: operations["request_course_semantic_map_rebuild_api_v1_courses__course_id__semantic_map_rebuild_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/semantic-map/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search Course Semantic Map
+         * @description Exact, principal-scoped text search over the current map's chunks.
+         */
+        post: operations["search_course_semantic_map_api_v1_courses__course_id__semantic_map_search_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1678,6 +1860,170 @@ export interface components {
             /** Target Type */
             target_type: string;
         };
+        /** DictionaryClaimResponse */
+        DictionaryClaimResponse: {
+            /** Constraint Kind */
+            constraint_kind?: ("applicability" | "calculation" | "misconception" | "boundary") | null;
+            /** Evidence */
+            evidence: components["schemas"]["DictionaryEvidenceResponse"][];
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "alias" | "definition" | "scope" | "prerequisite" | "common_question" | "constraint" | "relation";
+            /** Ordinal */
+            ordinal: number;
+            /** Relation Type */
+            relation_type?: ("broader" | "narrower" | "prerequisite" | "measure" | "mechanism" | "contrast" | "related") | null;
+            /** Target Concept Key */
+            target_concept_key?: string | null;
+            /** Text */
+            text: string;
+        };
+        /** DictionaryEntryResponse */
+        DictionaryEntryResponse: {
+            /** Activated At */
+            activated_at?: string | null;
+            /** Claims */
+            claims: components["schemas"]["DictionaryClaimResponse"][];
+            /** Concept Key */
+            concept_key: string;
+            /** Course Id */
+            course_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Failure Code */
+            failure_code?: string | null;
+            /** Failure Summary */
+            failure_summary?: string | null;
+            /** Id */
+            id: string;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Provider Alias */
+            provider_alias: string;
+            /** Provider Model */
+            provider_model: string;
+            /** Source Fingerprint */
+            source_fingerprint: string;
+            /** Stale */
+            stale: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "building" | "active" | "superseded" | "stale" | "failed";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Usage */
+            usage: {
+                [key: string]: number;
+            };
+            /** Version */
+            version: number;
+        };
+        /** DictionaryEvidenceResponse */
+        DictionaryEvidenceResponse: {
+            /** Chunk Id */
+            chunk_id: string;
+            /** Chunk Ordinal */
+            chunk_ordinal: number;
+            /** Document Id */
+            document_id: string;
+            /** Document Name */
+            document_name: string;
+            /** Id */
+            id: string;
+            /**
+             * Locator Kind
+             * @enum {string}
+             */
+            locator_kind: "page" | "slide" | "section";
+            /** Page Ordinal */
+            page_ordinal: number;
+            /** Quote */
+            quote: string;
+            /** Revision Id */
+            revision_id: string;
+            /** Section Path */
+            section_path: string[];
+        };
+        /** DictionaryJobCreateRequest */
+        DictionaryJobCreateRequest: {
+            /** Concept Keys */
+            concept_keys?: string[];
+        };
+        /** DictionaryJobResponse */
+        DictionaryJobResponse: {
+            /** Attempt Count */
+            attempt_count: number;
+            /** Completed At */
+            completed_at?: string | null;
+            /** Completed Count */
+            completed_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Failed Count */
+            failed_count: number;
+            /** Failure Code */
+            failure_code?: string | null;
+            /** Id */
+            id: string;
+            /** Requested Count */
+            requested_count: number;
+            /** Runner Enabled */
+            runner_enabled: boolean;
+            /** Source Fingerprint */
+            source_fingerprint: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "running" | "retry_wait" | "partial_success" | "succeeded" | "stale" | "failed" | "cancelled";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** DictionaryVersionListResponse */
+        DictionaryVersionListResponse: {
+            /** Concept Key */
+            concept_key: string;
+            /** Versions */
+            versions: components["schemas"]["DictionaryVersionResponse"][];
+        };
+        /** DictionaryVersionResponse */
+        DictionaryVersionResponse: {
+            /** Activated At */
+            activated_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Provider Model */
+            provider_model: string;
+            /** Stale */
+            stale: boolean;
+            /** Status */
+            status: string;
+            /** Version */
+            version: number;
+        };
         /** DocumentCreate */
         DocumentCreate: {
             corpus_role: components["schemas"]["CorpusRole"];
@@ -2131,6 +2477,8 @@ export interface components {
             page_count?: number | null;
             /** Revision Id */
             revision_id?: string | null;
+            /** Search Aliases */
+            search_aliases?: string[];
         };
         /** KnowledgeGraphOccurrenceResponse */
         KnowledgeGraphOccurrenceResponse: {
@@ -2555,7 +2903,7 @@ export interface components {
          * NoteBatchStyle
          * @enum {string}
          */
-        NoteBatchStyle: "exam_focus" | "outline" | "complete";
+        NoteBatchStyle: "exam_focus" | "outline" | "complete" | "concept_primer" | "exam_practice";
         /** NoteCreate */
         NoteCreate: {
             /** Section Path */
@@ -3060,6 +3408,61 @@ export interface components {
             /** Question */
             question: string;
         };
+        /** QueryOverlayCandidateResponse */
+        QueryOverlayCandidateResponse: {
+            /** Anchor Source */
+            anchor_source?: boolean | null;
+            /** Chunk Id */
+            chunk_id: string;
+            /** Cited */
+            cited: boolean;
+            /** Document Id */
+            document_id: string;
+            /** Document Name */
+            document_name: string;
+            /** Fusion Rank */
+            fusion_rank: number;
+            /** Retrieval Source */
+            retrieval_source?: boolean | null;
+            /** Revision Id */
+            revision_id: string;
+            /** Round Indexes */
+            round_indexes?: number[];
+            /** X */
+            x?: number | null;
+            /** Y */
+            y?: number | null;
+        };
+        /** QueryOverlayResponse */
+        QueryOverlayResponse: {
+            /** Candidates */
+            candidates?: components["schemas"]["QueryOverlayCandidateResponse"][];
+            /** Map Version Id */
+            map_version_id?: string | null;
+            /** Missing Candidate Count */
+            missing_candidate_count: number;
+            /** Provenance Available */
+            provenance_available: boolean;
+            /** Query Id */
+            query_id: string;
+            /** Query Status */
+            query_status: string;
+            /** Rounds */
+            rounds?: components["schemas"]["QueryOverlayRoundResponse"][];
+        };
+        /** QueryOverlayRoundResponse */
+        QueryOverlayRoundResponse: {
+            /** Active Index */
+            active_index: boolean;
+            /** Candidate Count */
+            candidate_count: number;
+            /** Eligible Count */
+            eligible_count: number;
+            /** Index */
+            index: number;
+            /** Retrieval Trace Id */
+            retrieval_trace_id?: string | null;
+        };
         /** QueryResponse */
         QueryResponse: {
             answer: components["schemas"]["StructuredAnswer"] | null;
@@ -3186,6 +3589,191 @@ export interface components {
             ocr_parser: components["schemas"]["CapabilityResponse"];
             provider: components["schemas"]["CapabilityResponse"];
             vision: components["schemas"]["CapabilityResponse"];
+        };
+        /** SemanticMapBoundsResponse */
+        SemanticMapBoundsResponse: {
+            /** Max X */
+            max_x: number;
+            /** Max Y */
+            max_y: number;
+            /** Min X */
+            min_x: number;
+            /** Min Y */
+            min_y: number;
+        };
+        /**
+         * SemanticMapBuildResponse
+         * @description Safe, user-facing rebuild status; never carries paths, SQL, or text.
+         */
+        SemanticMapBuildResponse: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "rebuild" | "invalidate_only";
+            /** Attempt Count */
+            attempt_count: number;
+            /** Failure Code */
+            failure_code?: string | null;
+            /** Requested Source Generation */
+            requested_source_generation: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "running" | "retry_wait" | "succeeded" | "stale" | "failed" | "cancelled";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** SemanticMapPointDetailResponse */
+        SemanticMapPointDetailResponse: {
+            /** Chunk Id */
+            chunk_id: string;
+            /** Chunk Ordinal */
+            chunk_ordinal: number;
+            /** Document Id */
+            document_id: string;
+            /** Document Name */
+            document_name: string;
+            /** Excerpt */
+            excerpt: string;
+            /**
+             * Locator Kind
+             * @enum {string}
+             */
+            locator_kind: "page" | "slide" | "section";
+            /** Page Ordinal */
+            page_ordinal: number;
+            /** Revision Id */
+            revision_id: string;
+            /** Section Path */
+            section_path?: string[];
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** SemanticMapPointResponse */
+        SemanticMapPointResponse: {
+            /** Chunk Id */
+            chunk_id: string;
+            /** Chunk Ordinal */
+            chunk_ordinal: number;
+            /** Content Sha256 */
+            content_sha256: string;
+            /** Document Id */
+            document_id: string;
+            /** Document Name */
+            document_name: string;
+            /** Excerpt */
+            excerpt: string;
+            /**
+             * Locator Kind
+             * @enum {string}
+             */
+            locator_kind: "page" | "slide" | "section";
+            /** Page Ordinal */
+            page_ordinal: number;
+            /** Revision Id */
+            revision_id: string;
+            /** Section Path */
+            section_path?: string[];
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** SemanticMapResponse */
+        SemanticMapResponse: {
+            /** Algorithm */
+            algorithm?: ("umap" | "pca" | "deterministic") | null;
+            /** Algorithm Version */
+            algorithm_version?: string | null;
+            bounds?: components["schemas"]["SemanticMapBoundsResponse"] | null;
+            build?: components["schemas"]["SemanticMapBuildResponse"] | null;
+            /** Course Id */
+            course_id: string;
+            /** Dimensions */
+            dimensions?: number | null;
+            /** Embedding Model */
+            embedding_model?: string | null;
+            /** Embedding Model Id */
+            embedding_model_id?: string | null;
+            /** Embedding Provider */
+            embedding_provider?: string | null;
+            /** Parameters */
+            parameters?: {
+                [key: string]: unknown;
+            };
+            /** Point Count */
+            point_count: number;
+            /** Points */
+            points?: components["schemas"]["SemanticMapPointResponse"][];
+            /** Random Seed */
+            random_seed?: number | null;
+            /** Reason Code */
+            reason_code?: string | null;
+            /** Source Fingerprint */
+            source_fingerprint?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_ready" | "building" | "ready" | "stale";
+            /** Version Id */
+            version_id?: string | null;
+        };
+        /** SemanticMapSearchMatchResponse */
+        SemanticMapSearchMatchResponse: {
+            /** Chunk Id */
+            chunk_id: string;
+            /** Chunk Ordinal */
+            chunk_ordinal: number;
+            /** Document Id */
+            document_id: string;
+            /** Document Name */
+            document_name: string;
+            /** Page Ordinal */
+            page_ordinal: number;
+            /** Revision Id */
+            revision_id: string;
+            /** Section Path */
+            section_path?: string[];
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /**
+         * SemanticMapSearchRequest
+         * @description Body-based search keeps private query text out of URLs and access logs.
+         */
+        SemanticMapSearchRequest: {
+            /** Document Id */
+            document_id?: string | null;
+            /**
+             * Limit
+             * @default 200
+             */
+            limit: number;
+            /** Query */
+            query: string;
+            /** Section */
+            section?: string | null;
+        };
+        /** SemanticMapSearchResponse */
+        SemanticMapSearchResponse: {
+            /** Map Version Id */
+            map_version_id: string;
+            /** Matches */
+            matches?: components["schemas"]["SemanticMapSearchMatchResponse"][];
+            /** Total */
+            total: number;
+            /** Truncated */
+            truncated: boolean;
         };
         /** SourceLocator */
         SourceLocator: {
@@ -4193,6 +4781,170 @@ export interface operations {
             };
         };
     };
+    get_dictionary_entry_api_v1_courses__course_id__knowledge_dictionary_entries__concept_key__get: {
+        parameters: {
+            query?: {
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                course_id: string;
+                concept_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DictionaryEntryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_dictionary_versions_api_v1_courses__course_id__knowledge_dictionary_entries__concept_key__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+                concept_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DictionaryVersionListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_dictionary_job_api_v1_courses__course_id__knowledge_dictionary_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DictionaryJobCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DictionaryJobResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_latest_dictionary_job_api_v1_courses__course_id__knowledge_dictionary_jobs_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DictionaryJobResponse"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dictionary_job_api_v1_courses__course_id__knowledge_dictionary_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DictionaryJobResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_course_knowledge_graph_api_v1_courses__course_id__knowledge_graph_get: {
         parameters: {
             query?: {
@@ -4952,6 +5704,168 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewQueueItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_course_semantic_map_api_v1_courses__course_id__semantic_map_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemanticMapResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_course_semantic_map_point_api_v1_courses__course_id__semantic_map_points__revision_id___chunk_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+                revision_id: string;
+                chunk_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemanticMapPointDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_course_semantic_map_query_overlay_api_v1_courses__course_id__semantic_map_query_overlays__query_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+                query_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueryOverlayResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_course_semantic_map_rebuild_api_v1_courses__course_id__semantic_map_rebuild_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemanticMapBuildResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_course_semantic_map_api_v1_courses__course_id__semantic_map_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SemanticMapSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemanticMapSearchResponse"];
                 };
             };
             /** @description Validation Error */

@@ -56,9 +56,15 @@ import type {
   QueryCreate,
   QueryConceptContext,
   QuerySnapshot,
+  QueryOverlay,
   RegisterRequest,
   RuntimeCapabilities,
   ReviewQueueItem,
+  SemanticMapBuild,
+  SemanticMapPointDetail,
+  SemanticMapResponse,
+  SemanticMapSearchRequest,
+  SemanticMapSearchResponse,
   SourcePreview,
   UploadCompleteRequest,
 } from './types'
@@ -442,6 +448,35 @@ export class StudyApiClient {
   getKnowledgeGraphSourcePreview(courseId: string, revisionId: string, chunkId: string): Promise<SourcePreview> {
     return this.request(
       `/courses/${encodeURIComponent(courseId)}/knowledge-graph/sources/${encodeURIComponent(revisionId)}/${encodeURIComponent(chunkId)}/preview`,
+    )
+  }
+
+  getSemanticMap(courseId: string): Promise<SemanticMapResponse> {
+    return this.request(`/courses/${encodeURIComponent(courseId)}/semantic-map`)
+  }
+
+  requestSemanticMapRebuild(courseId: string): Promise<SemanticMapBuild> {
+    return this.request(`/courses/${encodeURIComponent(courseId)}/semantic-map/rebuild`, {
+      method: 'POST',
+    })
+  }
+
+  searchSemanticMap(courseId: string, payload: SemanticMapSearchRequest): Promise<SemanticMapSearchResponse> {
+    return this.request(`/courses/${encodeURIComponent(courseId)}/semantic-map/search`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  }
+
+  getSemanticMapPoint(courseId: string, revisionId: string, chunkId: string): Promise<SemanticMapPointDetail> {
+    return this.request(
+      `/courses/${encodeURIComponent(courseId)}/semantic-map/points/${encodeURIComponent(revisionId)}/${encodeURIComponent(chunkId)}`,
+    )
+  }
+
+  getSemanticMapQueryOverlay(courseId: string, queryId: string): Promise<QueryOverlay> {
+    return this.request(
+      `/courses/${encodeURIComponent(courseId)}/semantic-map/query-overlays/${encodeURIComponent(queryId)}`,
     )
   }
 

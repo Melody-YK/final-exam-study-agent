@@ -72,6 +72,19 @@ class IndexRepository(Protocol):
 
     async def chunks(self, work: IndexWork) -> list[IndexChunk]: ...
 
+    async def cached_vectors(
+        self,
+        model: EmbeddingModelIdentity,
+        chunks: Sequence[IndexChunk],
+    ) -> tuple[dict[str, list[float]], list[IndexChunk]]: ...
+
+    async def save_embedding_cache(
+        self,
+        model: EmbeddingModelIdentity,
+        chunks: Sequence[IndexChunk],
+        vectors: Sequence[Sequence[float]],
+    ) -> None: ...
+
     async def replace_embeddings(
         self,
         work: IndexWork,
@@ -145,12 +158,26 @@ class IndexRunner:
                 chunks = await self._repository.chunks(work)
                 if not chunks:
                     raise ValueError("preview revision has no chunks")
-                vectors: list[list[float]] = []
-                for start in range(0, len(chunks), self._batch_size):
-                    batch = chunks[start : start + self._batch_size]
+                cached, missing = await self._repository.cached_vectors(model, chunks)
+                vectors_by_chunk = dict(cached)
+                embedded_count = 0
+                for start in range(0, len(missing), self._batch_size):
+                    batch = missing[start : start + self._batch_size]
                     embedded = await self._provider.embed_documents([item.text for item in batch])
                     self._validate_vectors(embedded, len(batch), contract.dimensions)
-                    vectors.extend(embedded)
+                    for chunk, vector in zip(batch, embedded, strict=True):
+                        vectors_by_chunk[chunk.id] = vector
+                    await self._repository.save_embedding_cache(model, batch, embedded)
+                    embedded_count += len(batch)
+                content_vectors = {
+                    chunk.content_sha256: vectors_by_chunk[chunk.id]
+                    for chunk in chunks
+                    if chunk.id in vectors_by_chunk
+                }
+                for chunk in chunks:
+                    if chunk.id not in vectors_by_chunk:
+                        vectors_by_chunk[chunk.id] = content_vectors[chunk.content_sha256]
+                vectors = [vectors_by_chunk[chunk.id] for chunk in chunks]
                 await self._repository.replace_embeddings(work, model, chunks, vectors)
                 lexical_documents = await self._repository.lexical_documents(work)
                 built = await asyncio.to_thread(
@@ -160,11 +187,21 @@ class IndexRunner:
                 )
                 manifest_id = await self._repository.register_lexical(work, built)
                 await self._repository.activate(work, model, manifest_id)
+                print(
+                    f"[index-runner] job={work.job_id} chunks={len(chunks)} "
+                    f"embedded={embedded_count} cache_hits={len(chunks) - embedded_count}",
+                    flush=True,
+                )
                 return IndexRunOutcome(work.job_id, IndexRunStatus.SUCCEEDED)
             except ProviderError as exc:
                 return await self._block_provider(work, exc.code.value)
-            except (OSError, RuntimeError, ValueError) as exc:
+            except (LookupError, OSError, RuntimeError, ValueError) as exc:
                 code = self._failure_code(exc)
+                print(
+                    f"[index-runner] job={work.job_id} failed code={code} "
+                    f"exc={type(exc).__name__}: {exc}",
+                    flush=True,
+                )
                 await self._repository.fail(work, code)
                 return IndexRunOutcome(work.job_id, IndexRunStatus.FAILED, code)
 

@@ -1,6 +1,7 @@
 import pytest
 
 from study_agent.modules.answering.citation_validator import (
+    AnswerPayloadError,
     CitationValidationError,
     CitationValidator,
 )
@@ -121,6 +122,85 @@ def test_evidence_validator_rejects_general_knowledge_bypass() -> None:
     }
 
     with pytest.raises(CitationValidationError):
+        CitationValidator().validate(
+            query_id="query-1",
+            payload=payload,
+            authorized=(_authorized(),),
+        )
+
+
+def test_validator_accepts_quotes_from_parent_context() -> None:
+    authorized = _authorized()
+    object.__setattr__(
+        authorized,
+        "parent_text",
+        "死锁的四个必要条件：互斥、请求和保持、不剥夺、循环等待。",  # noqa: RUF001
+    )
+    payload = _payload()
+    payload["answer_markdown"] = "哲学家进餐问题会导致死锁。"
+    payload["claims"] = [
+        {
+            "id": "claim-1",
+            "text": "哲学家进餐问题会导致死锁。",
+            "citation_ids": ["evidence-1"],
+        }
+    ]
+    citation = payload["citations"][0]
+    citation["quote"] = "死锁的四个必要条件"
+
+    answer = CitationValidator().validate(
+        query_id="query-1",
+        payload=payload,
+        authorized=(authorized,),
+    )
+
+    assert answer.citations[0].quote == "死锁的四个必要条件"
+
+
+def test_validator_still_rejects_quotes_outside_chunk_and_parent() -> None:
+    payload = _payload()
+    citation = payload["citations"][0]
+    citation["quote"] = "这句话在语料里根本不存在"
+
+    with pytest.raises(CitationValidationError):
+        CitationValidator().validate(
+            query_id="query-1",
+            payload=payload,
+            authorized=(_authorized(),),
+        )
+
+
+def test_course_answer_without_claims_or_citations_is_rejected() -> None:
+    """The StructuredAnswer contract enforces claims+citations; the validator
+    keeps a redundant check as defense in depth."""
+    payload: dict[str, object] = {
+        "schema_version": "1.0",
+        "status": "answered",
+        "answer_basis": "course_materials",
+        "answer_markdown": "进程是资源分配的基本单位。",
+        "claims": [],
+        "citations": [],
+    }
+
+    with pytest.raises((CitationValidationError, AnswerPayloadError)):
+        CitationValidator().validate(
+            query_id="query-1",
+            payload=payload,
+            authorized=(_authorized(),),
+        )
+
+
+def test_course_answer_with_claims_but_no_citations_is_rejected() -> None:
+    payload: dict[str, object] = {
+        "schema_version": "1.0",
+        "status": "answered",
+        "answer_basis": "course_materials",
+        "answer_markdown": "进程是资源分配的基本单位。",
+        "claims": [{"id": "claim-1", "text": "进程是资源分配的基本单位。", "citation_ids": []}],
+        "citations": [],
+    }
+
+    with pytest.raises((CitationValidationError, AnswerPayloadError)):
         CitationValidator().validate(
             query_id="query-1",
             payload=payload,

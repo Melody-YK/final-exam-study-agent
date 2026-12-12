@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 
 from pydantic import Field, ValidationError, model_validator
 
@@ -13,6 +13,7 @@ from study_agent.modules.answering.citation_validator import (
     CitationValidationError,
     CitationValidator,
 )
+from study_agent.modules.answering.computation import ComputationSandbox
 from study_agent.modules.answering.evidence_gate import EvidenceGate
 from study_agent.modules.answering.prompts import build_evidence_prompt
 from study_agent.modules.answering.types import AnswerExecution, AuthorizedEvidence
@@ -107,6 +108,45 @@ def _abstain(query_id: str, code: str, message: str) -> StructuredAnswer:
     )
 
 
+def _assemble_citation_metadata(
+    payload: Mapping[str, object],
+    authorized: tuple[AuthorizedEvidence, ...],
+) -> dict[str, object]:
+    """Fill citation metadata server-side from the authorized evidence.
+
+    Models are unreliable at echoing long metadata (bounding boxes, document
+    names) verbatim, and that data is server-owned anyway: the model supplies
+    the citation id and quote, the service attaches the authoritative
+    metadata from the authorized candidate it refers to. Unknown ids are left
+    untouched for the validator to reject.
+    """
+    normalized = dict(payload)
+    by_id = {item.evidence.id: item for item in authorized}
+    citations = normalized.get("citations")
+    if not isinstance(citations, list):
+        return normalized
+    assembled: list[object] = []
+    for citation in citations:
+        if not isinstance(citation, dict):
+            assembled.append(citation)
+            continue
+        source = by_id.get(str(citation.get("id")))
+        if source is None:
+            assembled.append(citation)
+            continue
+        evidence = source.evidence
+        filled = dict(citation)
+        filled["document_id"] = evidence.document_id
+        filled["revision_id"] = evidence.revision_id
+        filled["chunk_id"] = evidence.chunk_id
+        filled["document_name"] = source.document_name
+        filled["locator"] = evidence.locator.model_dump(mode="json")
+        filled["bounding_boxes"] = [box.model_dump(mode="json") for box in evidence.bounding_boxes]
+        assembled.append(filled)
+    normalized["citations"] = assembled
+    return normalized
+
+
 class TrustedAnswerService:
     def __init__(
         self,
@@ -116,16 +156,22 @@ class TrustedAnswerService:
         citation_validator: CitationValidator | None = None,
         timeout_seconds: float = 30.0,
         max_validation_attempts: int = 2,
+        computation: ComputationSandbox | None = None,
+        max_computation_rounds: int = 2,
     ) -> None:
         if timeout_seconds <= 0:
             raise ValueError("answer timeout must be positive")
         if max_validation_attempts <= 0:
             raise ValueError("validation attempts must be positive")
+        if max_computation_rounds < 0:
+            raise ValueError("computation rounds must not be negative")
         self._provider_factory = provider_factory
         self._evidence_gate = evidence_gate or EvidenceGate()
         self._citation_validator = citation_validator or CitationValidator()
         self._timeout_seconds = timeout_seconds
         self._max_validation_attempts = max_validation_attempts
+        self._computation = computation
+        self._max_computation_rounds = max_computation_rounds
 
     async def answer(
         self,
@@ -152,31 +198,45 @@ class TrustedAnswerService:
         except ProviderError as exc:
             return self._provider_failure(exc)
 
-        prompt = build_evidence_prompt(
-            question,
-            decision.candidates,
-            conversation_context=conversation_context,
-            conversation_summary=conversation_summary,
-            learner_memories=learner_memories,
-            standalone_question=standalone_question,
-        )
+        computation_results: list[dict[str, str]] = []
+        computation_rounds = 0
         last_draft_model: str | None = None
-        for _attempt in range(self._max_validation_attempts):
+        computation_budget = self._max_computation_rounds if self._computation is not None else 0
+        total_attempts = self._max_validation_attempts + computation_budget
+        for _attempt in range(total_attempts):
+            prompt = build_evidence_prompt(
+                question,
+                decision.candidates,
+                conversation_context=conversation_context,
+                conversation_summary=conversation_summary,
+                learner_memories=learner_memories,
+                standalone_question=standalone_question,
+                computation_results=tuple(computation_results),
+            )
             try:
                 draft = await asyncio.wait_for(
                     provider.answer(prompt),
                     timeout=self._timeout_seconds,
                 )
-                last_draft_model = draft.model
-                answer = self._citation_validator.validate(
-                    query_id=query_id,
-                    payload=draft.payload,
-                    authorized=decision.candidates,
-                )
             except TimeoutError:
                 return AnswerExecution(answer=None, failure_code=ProviderErrorCode.TIMEOUT.value)
             except ProviderError as exc:
                 return self._provider_failure(exc)
+            last_draft_model = draft.model
+
+            if draft.payload.get("kind") == "needs_computation":
+                computation_results.append(
+                    await self._computation_round(draft.payload, computation_rounds)
+                )
+                computation_rounds += 1
+                continue
+
+            try:
+                answer = self._citation_validator.validate(
+                    query_id=query_id,
+                    payload=_assemble_citation_metadata(draft.payload, decision.candidates),
+                    authorized=decision.candidates,
+                )
             except AnswerPayloadError:
                 return AnswerExecution(
                     answer=None,
@@ -217,6 +277,29 @@ class TrustedAnswerService:
             ),
             model=last_draft_model,
         )
+
+    async def _computation_round(
+        self,
+        raw_payload: Mapping[str, object],
+        completed_rounds: int,
+    ) -> dict[str, str]:
+        """Run one sandboxed computation request and serialize its outcome.
+
+        When the sandbox is unavailable or the budget is exhausted, the entry
+        tells the model to converge on an answer from what it already has.
+        """
+        code = str(raw_payload.get("code") or "").strip()
+        if completed_rounds >= self._max_computation_rounds or self._computation is None:
+            return {
+                "code": code[:2_000],
+                "stdout": "",
+                "error": (
+                    "computation budget exhausted; answer from the passages and the"
+                    " computation results already provided, or abstain"
+                ),
+            }
+        result = await self._computation.run(code)
+        return {"code": code[:2_000], **result.summary()}
 
     @staticmethod
     def _provider_failure(exc: ProviderError) -> AnswerExecution:
@@ -283,9 +366,9 @@ class GeneralKnowledgeAnswerService:
         request = JsonCompletionPrompt(
             system_prompt=_GENERAL_KNOWLEDGE_SYSTEM_PROMPT,
             payload={
-                "current_question": question,
-                "standalone_question": standalone_question,
-                "retrieval_diagnostic": diagnostic,
+                # Cache contract: append-only conversation content first, the
+                # per-turn question last, so provider KV caching can reuse the
+                # prefix across turns.
                 "conversation_context": [
                     {
                         "question": turn.question,
@@ -293,7 +376,6 @@ class GeneralKnowledgeAnswerService:
                     }
                     for turn in conversation_context
                 ],
-                "conversation_summary": conversation_summary,
                 "learner_memories": [
                     {
                         "memory_type": memory.memory_type,
@@ -301,6 +383,10 @@ class GeneralKnowledgeAnswerService:
                     }
                     for memory in learner_memories
                 ],
+                "retrieval_diagnostic": diagnostic,
+                "conversation_summary": conversation_summary,
+                "standalone_question": standalone_question,
+                "current_question": question,
             },
             response_schema_version="general-knowledge-fallback-1.0",
         )

@@ -51,6 +51,7 @@ class EvidencePrompt:
     conversation_summary: str | None = None
     learner_memories: tuple[LearnerMemoryContext, ...] = ()
     standalone_question: str | None = None
+    computation_results: tuple[dict[str, str], ...] = ()
     response_schema_version: str = "1.0"
 
 

@@ -20,6 +20,8 @@ class NoteBatchStyle(StrEnum):
     EXAM_FOCUS = "exam_focus"
     OUTLINE = "outline"
     COMPLETE = "complete"
+    CONCEPT_PRIMER = "concept_primer"
+    EXAM_PRACTICE = "exam_practice"
 
 
 class NoteBatchCommandKind(StrEnum):

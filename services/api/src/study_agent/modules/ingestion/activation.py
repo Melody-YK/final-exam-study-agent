@@ -17,6 +17,7 @@ from study_agent.infrastructure.db.models import (
     RevisionChunkModel,
 )
 from study_agent.modules.ingestion.index_runner import EmbeddingModelIdentity
+from study_agent.modules.semantic_map.jobs import register_source_change
 
 
 class ActivationError(RuntimeError):
@@ -204,6 +205,7 @@ class ActivationService:
             if old_manifest is not None:
                 old_manifest.status = "superseded"
         now = datetime.now(UTC)
+        previous_active_revision = document.active_revision_id
         manifest.status = "active"
         manifest.activated_at = now
         course.active_lexical_index_id = manifest.id
@@ -212,3 +214,11 @@ class ActivationService:
         if require_preview:
             document.preview_revision_id = None
         document.status = "ready"
+        if previous_active_revision != revision_id:
+            # The active semantic source set changed: advance its generation and
+            # enqueue the rebuild in this same transaction.
+            await register_source_change(
+                session,
+                user_id=user_id,
+                course_id=course_id,
+            )

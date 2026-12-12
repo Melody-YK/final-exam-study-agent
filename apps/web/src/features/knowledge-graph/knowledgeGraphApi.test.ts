@@ -26,7 +26,7 @@ describe('knowledgeGraphApi', () => {
     vi.stubGlobal('fetch', fetchMock)
     const controller = new AbortController()
 
-    await expect(knowledgeGraphApi.getCourseKnowledgeGraph('course/one', controller.signal)).resolves.toEqual(
+    await expect(knowledgeGraphApi.getCourseKnowledgeGraph('course/one', { signal: controller.signal })).resolves.toEqual(
       validGraph,
     )
     expect(fetchMock).toHaveBeenCalledWith(
@@ -35,6 +35,28 @@ describe('knowledgeGraphApi', () => {
         credentials: 'include',
         headers: { Accept: 'application/json' },
         signal: controller.signal,
+      },
+    )
+  })
+
+  it('requests the expanded node and edge budget on demand', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(validGraph), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(knowledgeGraphApi.getCourseKnowledgeGraph('course/one', { expanded: true })).resolves.toEqual(
+      validGraph,
+    )
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/courses/course%2Fone/knowledge-graph?node_limit=100&edge_limit=300',
+      {
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+        signal: undefined,
       },
     )
   })

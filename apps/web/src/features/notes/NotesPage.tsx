@@ -88,6 +88,20 @@ const NOTE_STYLE_OPTIONS: ReadonlyArray<{
     intendedUse: '按来源顺序保留完整上下文',
     structure: ['资料名称', '来源位置', '来源正文段落'],
   },
+  {
+    value: 'concept_primer',
+    label: '概念入门',
+    density: '中等 · 最多 40 条',
+    intendedUse: '先讲清术语和类比，再看题',
+    structure: ['0. 这门课在回答什么问题', '1. 定义 / 类比 / 公式 / 误解', '术语对照表 · 自测'],
+  },
+  {
+    value: 'exam_practice',
+    label: '题型精练',
+    density: '最长 · 最多 40 条',
+    intendedUse: '按“题面—答案—思路—易错”组织',
+    structure: ['题目【来源类型】', '分类卡片 · 题面', '答案 · 详细思路 · 易错'],
+  },
 ]
 
 function noteStyleLabel(style: NoteBatchStyle): string {

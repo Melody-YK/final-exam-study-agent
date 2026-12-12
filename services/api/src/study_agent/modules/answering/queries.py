@@ -24,6 +24,7 @@ from study_agent.infrastructure.db.models import (
 )
 from study_agent.infrastructure.db.models.core import new_id
 from study_agent.infrastructure.db.session import Database
+from study_agent.modules.answering.computation import ComputationSandbox
 from study_agent.modules.answering.events import append_query_event
 from study_agent.modules.answering.evidence_gate import (
     EvidenceGate,
@@ -77,6 +78,7 @@ class QuerySnapshot:
     trace: QueryTrace
     created_at: datetime
     completed_at: datetime | None
+    candidate_round_origins: tuple[dict[str, object], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,6 +154,23 @@ def _consistent_retrieval_suffix(
     return tuple(consistent)
 
 
+def _candidate_key(candidate: AuthorizedEvidence) -> tuple[str, str, str]:
+    return (
+        candidate.evidence.document_id,
+        candidate.evidence.revision_id,
+        candidate.evidence.chunk_id,
+    )
+
+
+def _retrieval_candidate_keys(result: RetrievedEvidence) -> frozenset[tuple[str, str, str]]:
+    """Read explicit retrieval provenance, with compatibility for older fakes."""
+
+    if result.retrieval_candidate_keys:
+        return result.retrieval_candidate_keys
+    candidate_keys = {_candidate_key(candidate) for candidate in result.candidates}
+    return frozenset(candidate_keys.difference(result.anchor_candidate_keys))
+
+
 def _fuse_retrieval_results(
     results: list[RetrievedEvidence],
     *,
@@ -172,6 +191,8 @@ def _fuse_retrieval_results(
         )
 
     best_by_chunk: dict[tuple[str, str, str], AuthorizedEvidence] = {}
+    anchor_candidate_keys: set[tuple[str, str, str]] = set()
+    retrieval_candidate_keys: set[tuple[str, str, str]] = set()
     reciprocal_rank: dict[tuple[str, str, str], float] = {}
     first_seen: dict[tuple[str, str, str], int] = {}
     seen_order = 0
@@ -186,6 +207,10 @@ def _fuse_retrieval_results(
             if key not in first_seen:
                 first_seen[key] = seen_order
                 seen_order += 1
+            if key in result.anchor_candidate_keys:
+                anchor_candidate_keys.add(key)
+            if key in _retrieval_candidate_keys(result):
+                retrieval_candidate_keys.add(key)
             current = best_by_chunk.get(key)
             if current is None or candidate.score > current.score:
                 best_by_chunk[key] = candidate
@@ -200,12 +225,15 @@ def _fuse_retrieval_results(
             key,
         ),
     )
-    candidates = tuple(best_by_chunk[key] for key in ordered_keys[:MAX_FUSED_EVIDENCE])
+    selected_keys = ordered_keys[:MAX_FUSED_EVIDENCE]
+    candidates = tuple(best_by_chunk[key] for key in selected_keys)
     return RetrievedEvidence(
         active_index=True,
         candidates=candidates,
         retrieval_trace_id=latest.retrieval_trace_id,
         active_lexical_index_id=latest.active_lexical_index_id,
+        anchor_candidate_keys=frozenset(anchor_candidate_keys.intersection(selected_keys)),
+        retrieval_candidate_keys=frozenset(retrieval_candidate_keys.intersection(selected_keys)),
     )
 
 
@@ -443,9 +471,48 @@ class QueryRepository:
         retrieved: RetrievedEvidence,
         *,
         rounds: tuple[RetrievalRound, ...],
+        round_candidate_ids: tuple[tuple[tuple[str, str, str], ...], ...] = (),
         diagnostic: RetrievalDiagnostic,
     ) -> str:
         snapshot_id = new_id()
+        # Round-origin provenance: which retrieval round(s) surfaced each fused
+        # candidate. Additive observability only — the caller's fused ordering,
+        # candidate set, and every downstream stage are unchanged.
+        id_to_rounds: dict[tuple[str, str, str], list[int]] = {}
+        for index, chunk_keys in enumerate(round_candidate_ids):
+            for key in chunk_keys:
+                id_to_rounds.setdefault(key, []).append(index)
+        candidate_origins = [
+            {
+                "chunk_id": item.evidence.chunk_id,
+                "revision_id": item.evidence.revision_id,
+                "document_id": item.evidence.document_id,
+                "fusion_rank": position,
+                "round_indexes": sorted(
+                    id_to_rounds.get(
+                        (
+                            item.evidence.document_id,
+                            item.evidence.revision_id,
+                            item.evidence.chunk_id,
+                        ),
+                        [],
+                    )
+                ),
+                "anchor_source": (
+                    item.evidence.document_id,
+                    item.evidence.revision_id,
+                    item.evidence.chunk_id,
+                )
+                in retrieved.anchor_candidate_keys,
+                "retrieval_source": (
+                    item.evidence.document_id,
+                    item.evidence.revision_id,
+                    item.evidence.chunk_id,
+                )
+                in retrieved.retrieval_candidate_keys,
+            }
+            for position, item in enumerate(retrieved.candidates)
+        ]
         async with self._database.session(principal) as session:
             query = await self._locked(session, principal, query_id)
             query.retrieval_rounds = [
@@ -479,6 +546,7 @@ class QueryRepository:
                         self._evidence_payload(item) for item in retrieved.candidates
                     ],
                     candidate_count=len(retrieved.candidates),
+                    candidate_round_origins=candidate_origins,
                 )
             )
             append_query_event(
@@ -619,7 +687,10 @@ class QueryRepository:
                     session,
                     query,
                     "query.completed",
-                    {"status": answer.status.value},
+                    {
+                        "status": answer.status.value,
+                        **self._cache_usage_fields(resolved.usage),
+                    },
                     now=now,
                     retention=self._event_retention,
                 )
@@ -639,6 +710,14 @@ class QueryRepository:
                 duration_ms=duration_ms,
             )
             return await self._snapshot(session, query)
+
+    @staticmethod
+    def _cache_usage_fields(usage: dict[str, int]) -> dict[str, int]:
+        """Surface provider context-cache hit/miss tokens on the completed event."""
+
+        return {
+            key: usage[key] for key in ("cache_hit_tokens", "cache_miss_tokens") if key in usage
+        }
 
     async def get(self, principal: Principal, query_id: str) -> QuerySnapshot | None:
         async with self._database.session(principal) as session:
@@ -1276,6 +1355,9 @@ class QueryRepository:
                 retrieval_snapshot_id=retrieval.id if retrieval else None,
                 retrieval_trace_id=retrieval.retrieval_trace_id if retrieval else None,
             ),
+            candidate_round_origins=tuple(
+                dict(item) for item in (retrieval.candidate_round_origins if retrieval else [])
+            ),
             created_at=query.created_at,
             completed_at=query.completed_at,
         )
@@ -1370,6 +1452,7 @@ class QueryService:
             registry.chat,
             evidence_gate=self._evidence_gate,
             timeout_seconds=timeout_seconds,
+            computation=ComputationSandbox(),
         )
         self._general_answering = GeneralKnowledgeAnswerService(
             registry.chat,
@@ -1418,6 +1501,7 @@ class QueryService:
 
         results: list[RetrievedEvidence] = []
         rounds: list[RetrievalRound] = []
+        round_candidate_ids: list[tuple[tuple[str, str, str], ...]] = []
         initial_decision: EvidenceGateDecision | None = None
         decision: EvidenceGateDecision | None = None
         for retrieval_question in plan.search_queries[:MAX_RETRIEVAL_QUERIES]:
@@ -1454,6 +1538,22 @@ class QueryService:
                 )
 
             results.append(result)
+            round_candidate_ids.append(
+                tuple(
+                    (
+                        candidate.evidence.document_id,
+                        candidate.evidence.revision_id,
+                        candidate.evidence.chunk_id,
+                    )
+                    for candidate in result.candidates
+                    if (
+                        candidate.evidence.document_id,
+                        candidate.evidence.revision_id,
+                        candidate.evidence.chunk_id,
+                    )
+                    in _retrieval_candidate_keys(result)
+                )
+            )
             retrieved = _fuse_retrieval_results(
                 results,
                 min_score=self._evidence_gate.min_score,
@@ -1496,6 +1596,7 @@ class QueryService:
             query_id,
             retrieved,
             rounds=tuple(rounds),
+            round_candidate_ids=tuple(round_candidate_ids),
             diagnostic=diagnostic,
         )
         await self._repository.start_generation(principal, query_id)

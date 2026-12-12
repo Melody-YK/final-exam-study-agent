@@ -549,6 +549,8 @@ async def test_note_batch_styles_render_distinct_source_backed_previews(
         NoteBatchStyle.EXAM_FOCUS: "考前速记",
         NoteBatchStyle.OUTLINE: "结构提纲",
         NoteBatchStyle.COMPLETE: "完整讲义",
+        NoteBatchStyle.CONCEPT_PRIMER: "概念入门",
+        NoteBatchStyle.EXAM_PRACTICE: "题型精练",
     }
     artifacts: dict[NoteBatchStyle, _StyleArtifacts] = {}
     try:
@@ -737,6 +739,23 @@ async def test_note_batch_styles_render_distinct_source_backed_previews(
         assert all(source not in complete.body for source in source_texts[40:])
         assert len(exam.body) < len(complete.body)
         assert len(outline.body) < len(complete.body)
+
+        primer = artifacts[NoteBatchStyle.CONCEPT_PRIMER]
+        assert len(primer.source_node_texts) == 40
+        assert max(primer.covered_entry_counts_by_page.values()) <= 3
+        assert 0 < primer.source_count <= len(primer.source_node_texts)
+        assert "本地摘录模式" in primer.body
+        assert any(line.startswith("- **概念线索 ") for line in primer.body.splitlines())
+        assert "概念线索" in primer.body
+
+        practice = artifacts[NoteBatchStyle.EXAM_PRACTICE]
+        assert len(practice.source_node_texts) == 36
+        assert max(practice.covered_entry_counts_by_page.values()) <= 4
+        assert 0 < practice.source_count <= len(practice.source_node_texts)
+        assert "本地摘录模式" in practice.body
+        assert any(line.startswith("- **可出题点 ") for line in practice.body.splitlines())
+        assert "可出题点" in practice.body
+        assert practice.source_set_sha256 != primer.source_set_sha256
     finally:
         await runner.shutdown()
         await database.dispose()

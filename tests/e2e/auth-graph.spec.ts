@@ -304,6 +304,9 @@ test('concept map focuses relationships and prepares a fresh QA draft', async ({
 
   await expect(page.getByRole('heading', { name: '课程概念地图' })).toBeVisible()
   await expect(page.getByLabel('课程概念地图画布')).toBeVisible()
+  // The map opens on the concept layer; the document relationship row needs the document
+  // layer, so switch to the full graph before selecting the concept.
+  await page.getByRole('button', { name: '全部节点' }).click()
   await page.locator('.knowledge-node--concept').filter({ hasText: '进程' }).click()
 
   const details = page.getByRole('complementary', { name: '节点详情' })
@@ -314,7 +317,9 @@ test('concept map focuses relationships and prepares a fresh QA draft', async ({
   await expect(
     details.getByText('概念“进程”和“调度”共同出现在 4 个内容片段中。'),
   ).toBeVisible()
-  await expect(details.getByText('调度算法.md', { exact: true })).toBeVisible()
+  await expect(
+    details.locator('.knowledge-graph-fields').getByText('调度算法.md', { exact: true }),
+  ).toBeVisible()
   await expect(details.getByText(/调度算法 \/ 进程调度/)).toBeVisible()
   await expect(details.getByText('进程是资源分配的基本单位，线程是调度的基本单位。')).toBeVisible()
   await expect(page.getByText('Tokenizer')).toHaveCount(0)
@@ -326,9 +331,15 @@ test('concept map focuses relationships and prepares a fresh QA draft', async ({
   await expect(sourceViewer).not.toContainText('前一章节内容。')
   await sourceViewer.getByRole('button', { name: '关闭' }).click()
 
-  await page.getByRole('button', { name: '仅看关联' }).click()
-  await expect(page.locator('.knowledge-node')).toHaveCount(3)
-  await expect(page.locator('.knowledge-node--course')).toHaveCount(0)
+  // Selection dims the rest of the map instead of hard-filtering it, so the related
+  // concepts stay on the canvas while everything else keeps its place.
+  await expect(page.locator('.knowledge-node--concept').filter({ hasText: '进程' })).toHaveClass(
+    /is-selected/,
+  )
+  await expect(page.locator('.knowledge-node--concept').filter({ hasText: '调度' })).toHaveClass(
+    /is-related/,
+  )
+  await expect(page.locator('.knowledge-node--concept')).toHaveCount(5)
 
   const queryRequests: Array<Record<string, unknown>> = []
   page.on('request', (request) => {

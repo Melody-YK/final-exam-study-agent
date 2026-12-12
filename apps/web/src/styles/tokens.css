@@ -1,0 +1,368 @@
+/*
+ * Design tokens and themes.
+ *
+ * This file is the single source of truth for color, radius, elevation,
+ * typography and border weight. Component stylesheets must consume these
+ * tokens instead of hardcoding values.
+ *
+ * Themes are selected with `<html data-theme="...">`:
+ *   verdant  — the original look (default, preserves previous appearance)
+ *   indigo   — modern SaaS: cool neutrals, indigo accent, generous radius, soft elevation
+ *   midnight — dark workspace: deep surfaces, violet accent, low-glare contrast
+ *   paper    — academic print: warm paper surfaces, serif display, sharp corners, hairline rules
+ *
+ * Load order matters: this file is imported before base.css so that the
+ * component stylesheets can rely on the tokens below.
+ */
+
+:root {
+  /* ---- typography ---- */
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-serif: 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', Georgia, 'Times New Roman', serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  /* Display face for headings; themes may swap in a serif. */
+  --font-display: var(--font-sans);
+  --display-weight: 650;
+  --display-tracking: -0.01em;
+
+  /* ---- shape ---- */
+  --radius-xs: 4px;
+  --radius-sm: 5px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-pill: 999px;
+  --border-width: 1px;
+  --border-width-strong: 1px;
+
+  /* ---- elevation (flat by default; themes opt in) ---- */
+  --shadow-card: none;
+  --shadow-raised: none;
+  --shadow-overlay: 0 18px 48px -20px rgba(20, 25, 22, 0.32);
+}
+
+/* =====================================================================
+ * Theme: verdant — original palette, unchanged values.
+ * ===================================================================== */
+:root,
+[data-theme='verdant'] {
+  color-scheme: light;
+
+  --bg: #f3f5f2;
+  --surface: #ffffff;
+  --surface-subtle: #f7f8f6;
+  --surface-muted: #edf1ed;
+  --border: #d8ded9;
+  --border-strong: #bdc8c0;
+  --text: #1d2521;
+  --text-muted: #637068;
+  --accent: #246348;
+  --accent-hover: #194b36;
+  --on-accent: #ffffff;
+  --brand-surface: #173c2f;
+  --on-brand: #ffffff;
+  --on-brand-muted: #b8d2c4;
+  --surface-translucent: rgba(255, 255, 255, 0.65);
+  --scrim: rgba(17, 26, 21, 0.46);
+  --highlight: rgba(255, 203, 57, 0.25);
+  --on-brand-line: rgba(255, 255, 255, 0.35);
+  --blue: #2d6297;
+  --amber: #9a6200;
+  --red: #a03b38;
+  --focus: #2475b9;
+
+  --success-surface: #edf4ef;
+  --success-ink: #245d30;
+  --success-border: #b9d4be;
+  --warning-surface: #fff6df;
+  --warning-ink: #8a5a00;
+  --warning-border: #e6c4a9;
+  --danger-surface: #fff2f0;
+  --danger-ink: #9f2f22;
+  --danger-border: #e7b9b4;
+  --info-surface: #e9f1fa;
+  --info-ink: #285c8c;
+  --info-border: #b9cee5;
+
+  --graph-node-course: #e8f3ec;
+  --graph-node-document: #edf4fb;
+  --graph-node-concept: #fff7df;
+  --graph-edge-contains: #527965;
+  --graph-edge-mentions: #4777a4;
+  --graph-edge-cooccurs: #a06d17;
+  --marker-warning: #d49a2a;
+  --marker-success: #9ab5a7;
+  --brand-accent: #d7b75d;
+}
+
+/* =====================================================================
+ * Theme: indigo — modern SaaS.
+ * ===================================================================== */
+[data-theme='indigo'] {
+  color-scheme: light;
+
+  --bg: #f6f7fb;
+  --surface: #ffffff;
+  --surface-subtle: #f5f6fa;
+  --surface-muted: #eceef6;
+  --border: #e4e7f0;
+  --border-strong: #c6cbdc;
+  --text: #14161f;
+  --text-muted: #5b6478;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --on-accent: #ffffff;
+  --brand-surface: #312e81;
+  --on-brand: #ffffff;
+  --on-brand-muted: #c7d2fe;
+  --surface-translucent: rgba(255, 255, 255, 0.72);
+  --scrim: rgba(20, 22, 31, 0.45);
+  --highlight: rgba(250, 204, 21, 0.3);
+  --on-brand-line: rgba(255, 255, 255, 0.35);
+  --blue: #2563eb;
+  --amber: #b45309;
+  --red: #dc2626;
+  --focus: #6366f1;
+
+  --success-surface: #ecfdf5;
+  --success-ink: #047857;
+  --success-border: #a7f3d0;
+  --warning-surface: #fffbeb;
+  --warning-ink: #b45309;
+  --warning-border: #fcd34d;
+  --danger-surface: #fef2f2;
+  --danger-ink: #b91c1c;
+  --danger-border: #fecaca;
+  --info-surface: #eff6ff;
+  --info-ink: #1d4ed8;
+  --info-border: #bfdbfe;
+
+  --graph-node-course: #eef0fe;
+  --graph-node-document: #eff6ff;
+  --graph-node-concept: #fef3c7;
+  --graph-edge-contains: #4f46e5;
+  --graph-edge-mentions: #2563eb;
+  --graph-edge-cooccurs: #d97706;
+  --marker-warning: #d97706;
+  --marker-success: #10b981;
+  --brand-accent: #a5b4fc;
+
+  --font-display: var(--font-sans);
+  --display-weight: 700;
+  --display-tracking: -0.02em;
+
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --shadow-card: 0 1px 2px rgba(20, 22, 31, 0.04), 0 10px 26px -18px rgba(20, 22, 31, 0.3);
+  --shadow-raised: 0 1px 2px rgba(20, 22, 31, 0.05), 0 18px 40px -22px rgba(20, 22, 31, 0.4);
+  --shadow-overlay: 0 24px 64px -24px rgba(20, 22, 31, 0.42);
+}
+
+/* =====================================================================
+ * Theme: midnight — dark workspace.
+ * ===================================================================== */
+[data-theme='midnight'] {
+  color-scheme: dark;
+
+  --bg: #0b0e14;
+  --surface: #131722;
+  --surface-subtle: #171c2a;
+  --surface-muted: #1e2433;
+  --border: #272f41;
+  --border-strong: #3b455c;
+  --text: #e7ebf5;
+  --text-muted: #98a2ba;
+  --accent: #8b5cf6;
+  --accent-hover: #a78bfa;
+  --on-accent: #ffffff;
+  --brand-surface: #1b2130;
+  --on-brand: #e7ebf5;
+  --on-brand-muted: #98a2ba;
+  --surface-translucent: rgba(19, 23, 34, 0.72);
+  --scrim: rgba(0, 0, 0, 0.6);
+  --highlight: rgba(250, 204, 21, 0.26);
+  --on-brand-line: rgba(231, 235, 245, 0.3);
+  --blue: #60a5fa;
+  --amber: #fbbf24;
+  --red: #f87171;
+  --focus: #a78bfa;
+
+  --success-surface: rgba(52, 211, 153, 0.12);
+  --success-ink: #6ee7b7;
+  --success-border: rgba(52, 211, 153, 0.34);
+  --warning-surface: rgba(251, 191, 36, 0.12);
+  --warning-ink: #fcd34d;
+  --warning-border: rgba(251, 191, 36, 0.34);
+  --danger-surface: rgba(248, 113, 113, 0.13);
+  --danger-ink: #fca5a5;
+  --danger-border: rgba(248, 113, 113, 0.34);
+  --info-surface: rgba(96, 165, 250, 0.13);
+  --info-ink: #93c5fd;
+  --info-border: rgba(96, 165, 250, 0.32);
+
+  --graph-node-course: #1b2a3d;
+  --graph-node-document: #16233a;
+  --graph-node-concept: #2c2417;
+  --graph-edge-contains: #8b5cf6;
+  --graph-edge-mentions: #60a5fa;
+  --graph-edge-cooccurs: #fbbf24;
+  --marker-warning: #fbbf24;
+  --marker-success: #34d399;
+  --brand-accent: #8b5cf6;
+
+  --font-display: var(--font-sans);
+  --display-weight: 680;
+  --display-tracking: -0.015em;
+
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-raised: 0 2px 4px rgba(0, 0, 0, 0.45), 0 16px 36px -22px rgba(0, 0, 0, 0.8);
+  --shadow-overlay: 0 24px 64px -20px rgba(0, 0, 0, 0.8);
+}
+
+/* =====================================================================
+ * Theme: paper — academic print.
+ * ===================================================================== */
+[data-theme='paper'] {
+  color-scheme: light;
+
+  --bg: #f3eddf;
+  --surface: #fbf7ec;
+  --surface-subtle: #f4eee0;
+  --surface-muted: #eae2cd;
+  --border: #ddd1b6;
+  --border-strong: #bfae8a;
+  --text: #33302a;
+  --text-muted: #6e6656;
+  --accent: #31604e;
+  --accent-hover: #264d3e;
+  --on-accent: #f9f6ee;
+  --brand-surface: #2c463a;
+  --on-brand: #f7f3e8;
+  --on-brand-muted: #bfcdbd;
+  --surface-translucent: rgba(251, 247, 236, 0.72);
+  --scrim: rgba(51, 48, 42, 0.45);
+  --highlight: rgba(245, 221, 141, 0.55);
+  --on-brand-line: rgba(247, 243, 232, 0.35);
+  --blue: #2b5578;
+  --amber: #8a6118;
+  --red: #943b37;
+  --focus: #31604e;
+
+  --success-surface: #e6ede3;
+  --success-ink: #2c5a45;
+  --success-border: #b3c3ac;
+  --warning-surface: #f7f2e0;
+  --warning-ink: #7a5514;
+  --warning-border: #ddc77f;
+  --danger-surface: #f7e9e6;
+  --danger-ink: #8f3a34;
+  --danger-border: #ddb3ad;
+  --info-surface: #e8eef4;
+  --info-ink: #2b5578;
+  --info-border: #b6c8d8;
+
+  --graph-node-course: #e6ede3;
+  --graph-node-document: #e8eef4;
+  --graph-node-concept: #f7f2e0;
+  --graph-edge-contains: #31604e;
+  --graph-edge-mentions: #2b5578;
+  --graph-edge-cooccurs: #8a6118;
+  --marker-warning: #a8791f;
+  --marker-success: #7ea08c;
+  --brand-accent: #b99a5e;
+
+  --font-display: var(--font-serif);
+  --display-weight: 700;
+  --display-tracking: 0;
+
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+
+  --border-width: 1px;
+  --border-width-strong: 2px;
+}
+
+/* =====================================================================
+ * Theme finish: token-driven typography and elevation.
+ * Kept here (not in component sheets) so every theme gets it for free.
+ * ===================================================================== */
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--font-mono);
+}
+
+/* Elevated surfaces: flat in verdant/paper, lifted in indigo/midnight. */
+.document-table-wrap,
+.trace-table-wrap,
+.question-composer,
+.note-batch-progress,
+.note-search,
+.lab-section,
+.learning-panel,
+.learning-summary,
+.learning-practice,
+.learning-question,
+.modal,
+.admin-table-wrap,
+.knowledge-graph-state,
+.knowledge-graph-panel,
+.knowledge-graph-workspace {
+  box-shadow: var(--shadow-card);
+}
+
+.modal,
+[role='dialog'] {
+  box-shadow: var(--shadow-overlay);
+}
+
+/* Borders follow the theme's stroke weight. */
+.document-table-wrap,
+.trace-table-wrap,
+.question-composer,
+.note-search,
+.lab-section,
+.learning-panel,
+.learning-summary,
+.learning-practice,
+.learning-question,
+.modal,
+.admin-table-wrap,
+.knowledge-graph-panel,
+.knowledge-graph-workspace {
+  border-width: var(--border-width);
+}
+
+/* Reduced-motion users keep a static, equally legible surface. */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

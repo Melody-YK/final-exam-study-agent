@@ -9,6 +9,7 @@ import { useAuth } from './auth'
 import { AuthProvider } from './AuthProvider'
 import { CourseSetup } from './CourseSetup'
 import { createWorkspaceQueryClient } from './queryClient'
+import { ThemeSwitcher } from './ThemeSwitcher'
 import { WorkspaceShell } from './WorkspaceShell'
 
 const COURSE_STORAGE_KEY = 'study-agent.course-id'
@@ -25,6 +26,7 @@ export function App() {
       <BrowserRouter>
         <AuthProvider>
           <AppRoutes />
+          {import.meta.env.DEV ? <ThemeSwitcher /> : null}
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

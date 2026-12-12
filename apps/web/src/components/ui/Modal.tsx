@@ -10,7 +10,7 @@ interface ModalProps {
   footer?: ReactNode
   open: boolean
   onClose: () => void
-  size?: 'compact' | 'wide'
+  size?: 'compact' | 'wide' | 'source'
 }
 
 export function Modal({

@@ -14,9 +14,11 @@ dependencies = [
   "pgvector>=0.4,<0.5",
   "pydantic-settings>=2.10,<3",
   "python-multipart>=0.0.20,<0.1",
+  "scikit-learn>=1.9,<2",
   "sqlalchemy[asyncio]>=2.0.40,<2.1",
   "study-contracts",
   "structlog>=25.4,<26",
+  "umap-learn>=0.5.9.post2,<0.6",
   "uvicorn[standard]>=0.35,<0.36",
 ]
 
@@ -24,6 +26,9 @@ dependencies = [
 study-agent-api = "study_agent.main:run"
 study-agent-index-runner = "study_agent.runner:main"
 study-agent-provider-probe = "study_agent.cli:main"
+study-agent-semantic-map = "study_agent.semantic_map_cli:main"
+study-agent-semantic-map-runner = "study_agent.semantic_map_runner:main"
+study-agent-knowledge-dictionary-runner = "study_agent.knowledge_dictionary_runner:main"
 
 [tool.uv.sources]
 study-contracts = { workspace = true }

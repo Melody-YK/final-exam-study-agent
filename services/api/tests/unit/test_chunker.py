@@ -1,4 +1,5 @@
 import hashlib
+import itertools
 
 import pytest
 
@@ -126,3 +127,59 @@ def test_chunker_rejects_unordered_pages_and_parent_cycles() -> None:
     second = _block("second", "second", 1, parent_id="first")
     with pytest.raises(ValueError, match="cycle"):
         chunk_pages([_page(1, [first, second])], revision_id="revision-1")
+
+
+def test_chunker_v2_keeps_table_blocks_out_of_prose_chunks() -> None:
+    prose = _block(
+        "paragraph-1",
+        "进程是资源分配的基本单位，线程是调度的基本单位。" * 3,  # noqa: RUF001
+        0,
+        section_path=["进程"],
+    )
+    table = _block(
+        "table-1",
+        "| 进程 | 线程 |\n| --- | --- |\n| 资源分配 | 调度 |",
+        1,
+        block_type=BlockType.TABLE,
+        section_path=["进程"],
+    )
+    trailing = _block("paragraph-2", "后续正文内容继续展开说明。", 2, section_path=["进程"])
+
+    chunks = chunk_pages(
+        [_page(1, [prose, table, trailing])],
+        revision_id="revision-1",
+        max_chars=200,
+    )
+
+    table_chunks = [chunk for chunk in chunks if "table-1" in chunk.source_block_ids]
+    assert len(table_chunks) == 1
+    assert "| 进程 | 线程 |" in table_chunks[0].text
+    assert "进程是资源分配的基本单位" not in table_chunks[0].text
+    assert all(
+        "线程是调度的基本单位" not in chunk.text or chunk is not table_chunks[0] for chunk in chunks
+    )
+    prose_chunks = [chunk for chunk in chunks if chunk.id != table_chunks[0].id]
+    assert any("后续正文内容" in chunk.text for chunk in prose_chunks)
+    assert all("| 进程 | 线程 |" not in chunk.text for chunk in prose_chunks)
+
+
+def test_chunker_v2_split_fragments_overlap_within_budget() -> None:
+    body = "。".join(f"这是第{index}句话，用来撑起足够长的段落文本。" for index in range(1, 30))  # noqa: RUF001
+    block = _block("paragraph-1", body, 0, section_path=["长段落"])
+
+    chunks = chunk_pages(
+        [_page(1, [block])],
+        revision_id="revision-1",
+        max_chars=120,
+        overlap_chars=100,
+    )
+
+    assert len(chunks) > 2
+    assert all(len(chunk.text) <= 120 for chunk in chunks)
+    overlaps = 0
+    for previous, following in itertools.pairwise(chunks):
+        # The overlap window is at most a quarter of the limit; test its head.
+        overlap_head = following.text[:20]
+        if overlap_head and overlap_head in previous.text:
+            overlaps += 1
+    assert overlaps >= 1
