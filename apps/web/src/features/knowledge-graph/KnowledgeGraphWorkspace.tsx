@@ -10,7 +10,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { studyApi } from '../../api/client'
@@ -425,13 +425,10 @@ export function KnowledgeGraphViewer({
     })
   }, [allRelationshipLabels, relatedNodeIds, selectedNode, selectedNodeId, visibleGraph.edges])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (viewMode !== 'dictionary') return
     if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'auto' })
-    const frame = requestAnimationFrame(() => {
-      document.getElementById('knowledge-dictionary-title')?.focus({ preventScroll: true })
-    })
-    return () => cancelAnimationFrame(frame)
+    document.getElementById('knowledge-dictionary-title')?.focus({ preventScroll: true })
   }, [viewMode])
 
   const handleCanvasApiReady = useCallback((api: CanvasApi) => {
